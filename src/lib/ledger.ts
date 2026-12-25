@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Balance, DayRecord, EventBody, JobTerms, LedgerEvent } from "./types";
+import type { Balance, DayFacts, DayRecord, EventBody, JobTerms, LedgerEvent, Standing } from "./types";
 
 export const GENESIS = "0".repeat(64);
 
@@ -52,6 +52,26 @@ export function currentDays(events: LedgerEvent[]): CurrentDay[] {
     });
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export const sameFacts = (a: DayFacts, b: DayFacts): boolean =>
+  a.day === b.day && a.overtimeHours === b.overtimeHours && a.paidPaise === b.paidPaise && a.advancePaise === b.advancePaise;
+
+/**
+ * Where the two sides stand on one day. An answer only counts for the version it was given to:
+ * if the worker changes the day afterwards, the contractor has to be asked again, unless the
+ * worker changed it to exactly what the contractor said.
+ */
+export function standing(events: LedgerEvent[], d: CurrentDay): { status: Standing; theirs: DayFacts | null } {
+  let answer: Extract<EventBody, { type: "contractor_answered" }> | undefined;
+  for (const e of events) if (e.body.type === "contractor_answered" && e.body.date === d.date) answer = e.body;
+  if (!answer) return { status: "waiting", theirs: null };
+  if (answer.answer === "disputed" && answer.theirs) {
+    if (sameFacts(answer.theirs, d)) return { status: "agreed", theirs: null };
+    return answer.dayEventId === d.eventId ? { status: "disputed", theirs: answer.theirs } : { status: "waiting", theirs: null };
+  }
+  const seen = events.find((e) => e.id === answer.dayEventId)?.body;
+  return { status: seen?.type === "day_logged" && sameFacts(seen, d) ? "agreed" : "waiting", theirs: null };
 }
 
 export function dayEarnings(d: Pick<DayRecord, "day" | "overtimeHours">, t: Pick<JobTerms, "ratePaise" | "overtimePaisePerHour">): number {
