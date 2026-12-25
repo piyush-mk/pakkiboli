@@ -1,0 +1,71 @@
+export const LANGS = ["hi", "od", "bn", "te", "mr", "en"] as const;
+export type Lang = (typeof LANGS)[number];
+export const isLang = (x: unknown): x is Lang => LANGS.includes(x as Lang);
+
+export type DayType = "full" | "half" | "none";
+
+/** Where in a recording a value was spoken. Times are in seconds. */
+export interface Source {
+  clipId: string;
+  sha256: string;
+  start: number | null;
+  end: number | null;
+}
+
+/** One day as the worker described it. `null` means it wasn't mentioned. */
+export interface DraftEntry {
+  date: string;
+  day: DayType | null;
+  overtimeHours: number | null;
+  paidPaise: number | null;
+  advancePaise: number | null;
+  /** Rupees that were mentioned without saying if they were wages or an advance. */
+  unclearRupees: number | null;
+  sources: Partial<Record<"day" | "overtime" | "paid" | "advance", Source>>;
+}
+
+export interface DayRecord {
+  date: string;
+  day: DayType;
+  overtimeHours: number;
+  paidPaise: number;
+  advancePaise: number;
+  sources: DraftEntry["sources"];
+}
+
+export interface Confirmation {
+  method: "voice" | "tap";
+  source: Source | null;
+  probability: number | null;
+}
+
+export interface JobTerms {
+  contractorName: string;
+  contractorPhone: string | null;
+  site: string | null;
+  ratePaise: number;
+  overtimePaisePerHour: number | null;
+}
+
+export type EventBody =
+  | ({ type: "job_created" } & JobTerms)
+  | ({ type: "day_logged"; replaces: string | null; readBack: string; confirmation: Confirmation } & DayRecord);
+
+export interface LedgerEvent {
+  id: string;
+  seq: number;
+  createdAt: string;
+  body: EventBody;
+  prevHash: string;
+  hash: string;
+}
+
+export interface Balance {
+  daysWorked: number;
+  earnedPaise: number;
+  paidPaise: number;
+  advancePaise: number;
+  duePaise: number;
+  /** Overtime hours logged with no agreed overtime rate, so not in the total. */
+  unpricedOvertimeHours: number;
+}
