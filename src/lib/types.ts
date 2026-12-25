@@ -47,8 +47,18 @@ export interface JobTerms {
   overtimePaisePerHour: number | null;
 }
 
+/** The facts two people can agree or disagree about for one day. */
+export interface DayFacts {
+  day: DayType;
+  overtimeHours: number;
+  paidPaise: number;
+  advancePaise: number;
+}
+export type Standing = "waiting" | "agreed" | "disputed";
+
 export type EventBody =
   | ({ type: "job_created" } & JobTerms)
+  | { type: "contractor_answered"; date: string; dayEventId: string; shareId: string; answer: "agreed" | "disputed"; theirs: DayFacts | null }
   | ({ type: "day_logged"; replaces: string | null; readBack: string; confirmation: Confirmation } & DayRecord);
 
 export interface LedgerEvent {

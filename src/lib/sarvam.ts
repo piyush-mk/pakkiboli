@@ -52,3 +52,81 @@ export async function transcribe(wav: Buffer, lang: Lang, keyterms: string[] = [
   }, 20_000);
   return { text: (r.transcript ?? "").trim(), words: r.words ?? [] };
 }
+
+export async function convertScript(text: string, from: Lang, to: Lang): Promise<string> {
+  const r = await call<{ transliterated_text?: string }>("transliterate", "/transliterate", {
+    json: true,
+    body: () => JSON.stringify({ input: text, source_language_code: `${from}-IN`, target_language_code: `${to}-IN` }),
+  }, 8_000);
+  if (!r.transliterated_text) throw new SarvamError(200, "transliterate", "nothing returned");
+  return r.transliterated_text;
+}
+
+const VOICE: Record<Lang, string> = {
+  hi: "roopa_hi_conversational",
+  od: "ipsita_or_customer",
+  bn: "roopa_bn_conversational",
+  te: "pooja_te_conversation",
+  mr: "ishita_mr_conversational",
+  en: "simran_en_customer",
+};
+
+/** Returns base64 WAV. */
+export async function speak(text: string, lang: Lang, voice = VOICE[lang]): Promise<string> {
+  const r = await call<{ audios: string[] }>("text-to-speech", "/text-to-speech", {
+    json: true,
+    body: () => JSON.stringify({ text, language_code: `${lang}-IN`, model: "bulbul:v4-flash", speaker: voice }),
+  }, 20_000);
+  if (!r.audios?.[0]) throw new SarvamError(200, "text-to-speech", "no audio returned");
+  return r.audios[0];
+}
+
+async function chatOnce(model: string, effort: string, system: string, user: string, name: string, schema: object): Promise<unknown> {
+  const r = await call<{ choices: { message: { content: string | null } }[] }>("chat", "/v2/chat/completions", {
+    json: true,
+    body: () =>
+      JSON.stringify({
+        model,
+        reasoning_effort: effort,
+        temperature: 0,
+        max_tokens: 4000,
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        response_format: { type: "json_schema", json_schema: { name, strict: true, schema } },
+      }),
+  }, 30_000);
+  const text = r.choices[0]?.message.content;
+  try {
+    return JSON.parse(text ?? "");
+  } catch {
+    throw new SarvamError(502, "chat", "reply was not JSON");
+  }
+}
+
+/**
+ * Uses Sarvam 105B. It now and then returns valid but empty JSON, so `check` must accept the reply.
+ * After two tries, or if it is busy, a second model answers.
+ */
+export async function chatJson<T>(system: string, user: string, name: string, schema: object, check: (x: unknown) => T): Promise<T> {
+  const effort = process.env.PAKKIBOLI_REASONING ?? "low";
+  const tries = [["sarvam-105b", effort], ["sarvam-105b", effort], ["gemma4", "none"]] as const;
+  let last: unknown;
+  for (const [i, [model, e]] of tries.entries()) {
+    if (i === 1 && last instanceof SarvamError && last.status === 429) continue;
+    try {
+      return check(await chatOnce(model, e, system, user, name, schema));
+    } catch (err) {
+      if (err instanceof SarvamError && [400, 401, 402, 403, 422].includes(err.status)) throw err;
+      last = err;
+    }
+  }
+  throw last instanceof SarvamError ? last : new SarvamError(502, "chat", "no usable reply");
+}
+
+export async function choose<K extends string>(state: object, instructions: string, criteria: Record<K, string>): Promise<{ choice: K; p: number }> {
+  const r = await call<{ answers: { q: { choice: K; probabilities: Record<K, number> } } }>("decision", "/v2/systemone", {
+    json: true,
+    body: () => JSON.stringify({ model: "sarvam-prism", state, questions: { q: { type: "choice", instructions, criteria } } }),
+  }, 15_000);
+  const a = r.answers.q;
+  return { choice: a.choice, p: a.probabilities[a.choice] };
+}
