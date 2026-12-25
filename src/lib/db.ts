@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GENESIS, hashEvent } from "./ledger";
+import { SCHEMA } from "./schema";
 import type { EventBody, LedgerEvent } from "./types";
 
 export interface Queryable {
@@ -9,46 +10,31 @@ export interface Db extends Queryable {
   tx<T>(fn: (q: Queryable) => Promise<T>): Promise<T>;
 }
 
-const SCHEMA = `
-create table if not exists worker (
-  id uuid primary key, token_hash text not null unique, lang text not null,
-  consent_at timestamptz not null, created_at timestamptz not null default now());
-create table if not exists job (
-  id uuid primary key, worker_id uuid not null unique references worker(id), created_at timestamptz not null default now());
-create table if not exists clip (
-  id uuid primary key, worker_id uuid not null references worker(id), sha256 text not null, bytes bytea not null,
-  duration_ms int not null, transcript text, created_at timestamptz not null default now());
-create index if not exists clip_worker on clip(worker_id, created_at);
-create table if not exists draft (
-  job_id uuid primary key references job(id), id uuid not null, state text not null, updated_at timestamptz not null default now());
-create table if not exists event (
-  id uuid primary key, job_id uuid not null references job(id), seq int not null, created_at text not null,
-  body text not null, prev_hash text not null, hash text not null, unique(job_id, seq));
-create or replace function event_is_append_only() returns trigger language plpgsql as $$
-  begin raise exception 'ledger events cannot be changed'; end $$;
-create or replace trigger event_no_change before update or delete on event
-  for each row execute function event_is_append_only();
-`;
-
 async function open(): Promise<Db> {
   if (process.env.DATABASE_URL) {
     const { Pool } = await import("pg");
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
-    await pool.query(SCHEMA);
+    // Tables are created by `npm run db:setup`, not here, so starting up never changes the database.
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 10_000 });
+    // The database closes idle connections when it goes to sleep. Without this, that would crash the server.
+    pool.on("error", (e) => console.warn("idle database connection closed:", e.message));
     return {
       query: async (sql, params) => ({ rows: (await pool.query(sql, params as unknown[])).rows as never[] }),
       async tx(fn) {
         const c = await pool.connect();
+        let broken: Error | undefined;
+        const lost = (e: Error) => { broken = e; };
+        c.on("error", lost);
         try {
           await c.query("begin");
           const out = await fn({ query: async (sql, params) => ({ rows: (await c.query(sql, params as unknown[])).rows as never[] }) });
           await c.query("commit");
           return out;
         } catch (e) {
-          await c.query("rollback").catch(() => {});
+          await c.query("rollback").catch((r: Error) => { broken = r; });
           throw e;
         } finally {
-          c.release();
+          c.off("error", lost);
+          c.release(broken);
         }
       },
     };
