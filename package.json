@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start -p 3210",
     "test": "vitest run",
+    "db:setup": "node --experimental-strip-types scripts/db-setup.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
