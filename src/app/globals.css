@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: var(--f-latin), var(--f-deva), var(--f-odia), var(--f-beng), var(--f-telu), system-ui, sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    /* Site tarpaulin, cement, turmeric, brick */
+    --tarp: #1c4e9d; --tarp-deep: #143a78; --cement: #e6eaed; --haldi: #f3b61f; --brick: #a83a2a; --ink: #12213a; --panel: #1c4e9d; --mark: #1c4e9d; --mark-foreground: #ffffff;
+    --background: #f3f5f7; --foreground: var(--ink);
+    --card: #ffffff; --card-foreground: var(--ink); --popover: #ffffff; --popover-foreground: var(--ink);
+    --primary: var(--tarp); --primary-foreground: #ffffff;
+    --secondary: var(--cement); --secondary-foreground: var(--ink);
+    --muted: var(--cement); --muted-foreground: #50607a;
+    --accent: var(--haldi); --accent-foreground: var(--ink);
+    --destructive: var(--brick); --border: #ccd4db; --input: #9aa8b6; --ring: #1c4e9d;
+    --radius: 0.625rem;
+}
+
+/* The same site after dark: navy sky, not black */
+.dark {
+    --cement: #22304a; --brick: #ff9d88; --panel: #18407f; --mark: #7fabf0; --mark-foreground: #0d1626;
+    --background: #0d1626; --foreground: #edf2f9;
+    --card: #17243b; --card-foreground: #edf2f9; --popover: #1b2a45; --popover-foreground: #edf2f9;
+    --primary: #8fb6f5; --primary-foreground: #0d1626;
+    --secondary: #22304a; --secondary-foreground: #edf2f9; --muted: #1b2840; --muted-foreground: #a9b8cf;
+    --accent: #2b3d5e; --accent-foreground: #edf2f9; --destructive: #ff9d88;
+    --border: #2f4163; --input: #6a7d9d; --ring: #8fb6f5;
+}
+
+@custom-variant wide {
+  @media (min-width: 768px), (orientation: landscape) and (max-height: 500px) { @slot; }
+}
+
+@theme inline { --color-panel: var(--panel); --color-mark: var(--mark); --color-mark-foreground: var(--mark-foreground); --color-tarp: var(--tarp); --color-tarp-deep: var(--tarp-deep); --color-cement: var(--cement); --color-haldi: var(--haldi); --color-brick: var(--brick); --color-ink: var(--ink); }
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html { font-size: 17px; color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body { @apply bg-background text-foreground font-sans; font-weight: 450; line-height: 1.45; }
+  h1, h2, h3 { font-weight: 650; line-height: 1.2; text-wrap: balance; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  .on-tarp :focus-visible { outline-color: #fff; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}
+
+/* Paper is always light, whatever the screen is set to. */
+@media print {
+  :root, .dark {
+    --background: #ffffff; --foreground: #000000; --card: #ffffff; --card-foreground: #000000;
+    --primary: #1c4e9d; --brick: #a83a2a; --muted-foreground: #333333; --border: #999999;
+  }
+}

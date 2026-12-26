@@ -47,11 +47,15 @@ git clone https://github.com/piyush-mk/pakkiboli.git
 cd pakkiboli
 npm install
 cp .env.example .env   # then add your key as SARVAM_API_KEY
-npm test
+npm run dev
 ```
 
-The tests use a stand-in for Sarvam, so they pass without a key.
+Open http://localhost:3210. Without a database address the app keeps its data in `.data/`, so there is nothing else to install.
+
+Run the tests with `npm test`. They use a stand-in for Sarvam, so they pass without a key.
+
+To put it online, set `SARVAM_API_KEY` and `DATABASE_URL` (Postgres), then run `npm run db:setup` once to create the tables.
 
 ## Status
 
-The live app is ahead of this repo. The ledger and voice engine are here; the screens are being added in the next pull requests.
+The live app is ahead of this repo. The worker's app is here. The contractor's link and the printable record come in the next pull request.

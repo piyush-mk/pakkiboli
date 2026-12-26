@@ -1,0 +1,92 @@
+"use client";
+
+import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { toast } from "sonner";
+import { money } from "@/lib/format";
+import { COPY, errorText } from "@/lib/i18n";
+import type { AppState } from "@/lib/server";
+import type { Lang } from "@/lib/types";
+import { DaySheet } from "./day-sheet";
+import { Settings } from "./settings";
+import { Muster } from "./muster";
+import { TalkPanel } from "./talk-panel";
+import { useTalk } from "./use-talk";
+
+export function Home({ state, setState }: { state: AppState; setState: (s: AppState) => void }) {
+  const c = COPY[state.lang];
+  const talk = useTalk(useCallback((s: AppState) => setState(s), [setState]));
+  const [open, setOpen] = useState<string | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const b = state.balance;
+
+  async function switchTo(lang: Lang) {
+    if (lang === state.lang) return;
+    setSwitching(true);
+    talk.quiet();
+    try {
+      const res = await fetch("/api/lang", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang }) });
+      const body = await res.json();
+      if (res.ok) { talk.resetReply(); setState(body); } else toast.error(errorText(c, body.error));
+    } catch {
+      toast.error(c.e_offline);
+    } finally {
+      setSwitching(false);
+    }
+  }
+
+  async function accept(dayEventId: string) {
+    try {
+      const res = await fetch("/api/accept", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dayEventId }) });
+      const body = await res.json();
+      if (res.ok) setState(body); else toast.error(errorText(c, body.error));
+    } catch {
+      toast.error(c.e_offline);
+    }
+  }
+
+  return (
+    <div className="wide:grid wide:min-h-dvh wide:grid-cols-[minmax(18rem,2fr)_3fr]">
+      <main className="px-5 pt-4 pb-80 wide:order-2 wide:mx-auto wide:w-full wide:max-w-2xl wide:px-8 wide:py-6">
+        <header className="flex items-center justify-between gap-3">
+          <p className="text-xl font-bold text-primary">Pakkiboli</p>
+          <Settings lang={state.lang} disabled={switching || talk.phase !== "idle"} onLang={(l) => void switchTo(l)} />
+        </header>
+
+        <section className="mt-7 wide:mt-4">
+          <p className="text-lg text-muted-foreground">{state.job.contractorName}{state.job.site ? `, ${state.job.site}` : ""}</p>
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
+            <span className="text-6xl font-bold tracking-tight tabular-nums">{money(Math.abs(b.duePaise))}</span>
+            <span className={`text-2xl font-semibold ${b.duePaise > 0 ? "text-brick" : ""}`}>{b.duePaise > 0 ? c.due : b.duePaise < 0 ? c.extra : c.nothingDue}</span>
+          </p>
+          <dl className="mt-5 grid grid-cols-[1fr_auto] gap-y-1.5 text-lg">
+            <Row k={c.worked} v={String(b.daysWorked)} />
+            <Row k={c.earned} v={money(b.earnedPaise)} />
+            {b.paidPaise > 0 && <Row k={c.wages} v={`− ${money(b.paidPaise)}`} />}
+            {b.advancePaise > 0 && <Row k={c.advance} v={`− ${money(b.advancePaise)}`} />}
+          </dl>
+          {b.unpricedOvertimeHours > 0 && <p className="mt-2 text-muted-foreground">{c.noOvertimeRate}</p>}
+        </section>
+
+        <Muster state={state} copy={c} onOpen={setOpen} />
+
+        <p className={`mt-6 flex items-center gap-2 ${state.intact ? "text-muted-foreground" : "font-semibold text-brick"}`}>
+          {state.intact ? <ShieldCheck className="size-5 shrink-0" /> : <ShieldAlert className="size-5 shrink-0" />}
+          {state.intact ? c.recordOk : c.recordBad}
+        </p>
+      </main>
+
+      <TalkPanel ref={panel} state={state} copy={c} talk={talk} />
+      <DaySheet date={open} state={state} copy={c} onClose={() => setOpen(null)} onAccept={accept}
+        onSpeak={(d) => { setOpen(null); talk.setDate(d === state.today ? null : d); requestAnimationFrame(() => panel.current?.querySelector<HTMLButtonElement>("[data-mic]")?.focus()); }} />
+    </div>
+  );
+}
+
+const Row = ({ k, v }: { k: string; v: string }) => (
+  <>
+    <dt className="text-muted-foreground">{k}</dt>
+    <dd className="text-right font-semibold tabular-nums">{v}</dd>
+  </>
+);

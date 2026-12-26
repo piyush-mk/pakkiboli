@@ -1,0 +1,12 @@
+# Only the app is sent to Vercel.
+/*
+!/src
+!/scripts
+!/public
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/next.config.ts
+!/postcss.config.mjs
+!/components.json
+!/vercel.json
