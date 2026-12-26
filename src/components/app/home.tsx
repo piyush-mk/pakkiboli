@@ -1,13 +1,15 @@
 "use client";
 
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { FileText, Send, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { money } from "@/lib/format";
 import { COPY, errorText } from "@/lib/i18n";
 import type { AppState } from "@/lib/server";
 import type { Lang } from "@/lib/types";
 import { DaySheet } from "./day-sheet";
+import { ShareSheet } from "./share-sheet";
 import { Settings } from "./settings";
 import { Muster } from "./muster";
 import { TalkPanel } from "./talk-panel";
@@ -17,6 +19,7 @@ export function Home({ state, setState }: { state: AppState; setState: (s: AppSt
   const c = COPY[state.lang];
   const talk = useTalk(useCallback((s: AppState) => setState(s), [setState]));
   const [open, setOpen] = useState<string | null>(null);
+  const [sharing, setSharing] = useState<"contractor" | "case" | null>(null);
   const [switching, setSwitching] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const b = state.balance;
@@ -71,12 +74,19 @@ export function Home({ state, setState }: { state: AppState; setState: (s: AppSt
 
         <Muster state={state} copy={c} onOpen={setOpen} />
 
+        {state.days.length > 0 && (
+          <div className="mt-6 grid gap-2">
+            <Button variant="outline" className="h-14 justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setSharing("contractor")}><Send className="size-5" />{c.askContractor}</Button>
+            <Button variant="outline" className="h-14 justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setSharing("case")}><FileText className="size-5" />{c.caseFile}</Button>
+          </div>
+        )}
         <p className={`mt-6 flex items-center gap-2 ${state.intact ? "text-muted-foreground" : "font-semibold text-brick"}`}>
           {state.intact ? <ShieldCheck className="size-5 shrink-0" /> : <ShieldAlert className="size-5 shrink-0" />}
           {state.intact ? c.recordOk : c.recordBad}
         </p>
       </main>
 
+      <ShareSheet kind={sharing} state={state} copy={c} onClose={() => setSharing(null)} onName={(workerName) => setState({ ...state, workerName })} />
       <TalkPanel ref={panel} state={state} copy={c} talk={talk} />
       <DaySheet date={open} state={state} copy={c} onClose={() => setOpen(null)} onAccept={accept}
         onSpeak={(d) => { setOpen(null); talk.setDate(d === state.today ? null : d); requestAnimationFrame(() => panel.current?.querySelector<HTMLButtonElement>("[data-mic]")?.focus()); }} />
