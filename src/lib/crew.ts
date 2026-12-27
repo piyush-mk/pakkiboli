@@ -93,7 +93,7 @@ export interface SaidItem {
 export interface SaidResult { heard: string; items: SaidItem[]; unmatched: string[] }
 
 /** The model only proposes. Which worker, and which amounts, are decided here. */
-export function mapSaid(said: Said[], crew: CrewWorker[], heard: string): SaidResult {
+export function mapSaid(said: Said[], crew: CrewWorker[], heard: string, lang: Lang = "hi"): SaidResult {
   const all = clean(heard);
   /** Words the model says it copied count only if they really were said. */
   const quoted = (words: string) => (clean(words) && all.includes(clean(words)) ? words : "");
@@ -105,7 +105,15 @@ export function mapSaid(said: Said[], crew: CrewWorker[], heard: string): SaidRe
   const unmatched: string[] = [];
   for (const s of said) {
     // The model sometimes lists everyone it was given. Someone whose name wasn't said is left out altogether.
-    if (!s.name_heard.split(/\s+/).some((x) => clean(x).length > 1 && all.includes(clean(x)))) continue;
+    // It may write a listed name in the worker's script, so that name is also looked for in the speaker's script.
+    const listed = (Number.isInteger(s.worker) ? crew[s.worker]?.workerName : null) ?? "";
+    const forms = [s.name_heard, listed, listed && quickName(listed, lang)].join(" ");
+    if (!forms.split(/\s+/).some((x) => clean(x).length > 1 && all.includes(clean(x)))) {
+      // It may also swap an unknown name for a listed one. What was said about them is still shown as unmatched.
+      const about = (quoted(s.work_words) || quoted(s.money_words)).slice(0, 64);
+      if (about) unmatched.push(about);
+      continue;
+    }
     const w = Number.isInteger(s.worker) ? crew[s.worker] : undefined;
     const money = quoted(s.money_words);
     const workWords = quoted(s.work_words);

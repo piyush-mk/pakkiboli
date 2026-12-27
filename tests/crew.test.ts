@@ -55,8 +55,18 @@ describe("what the contractor said", () => {
       expect(r.unmatched).toEqual(["Suna"]);
     }
   });
+  test("a listed name written in the worker's script still counts when spoken in another", () => {
+    const odia = [worker("ରମେଶ ସାହୁ")];
+    const r = mapSaid([said({ name_heard: "ରମେଶ ସାହୁ", work: "full", work_words: "पूरा दिन" })], odia, "रमेश ने पूरा दिन काम किया", "hi");
+    expect(r.items).toHaveLength(1);
+  });
+  test("a name swapped for a listed one is reported with its words, not applied", () => {
+    const r = mapSaid([said({ name_heard: "Suna", worker: 0, work: "half", work_words: "half day" })], crew, "Bikash half day");
+    expect(r.items).toEqual([]);
+    expect(r.unmatched).toEqual(["half day"]);
+  });
   test("people nobody named are left out entirely", () => {
-    const r = mapSaid([said(full), said({ ...full, worker: 1, name_heard: "Meena Behera" }), said({ ...full, worker: -1, name_heard: "Suresh" })], crew, "Suna full day");
+    const r = mapSaid([said(full), said({ worker: 1, name_heard: "Meena Behera" }), said({ worker: -1, name_heard: "Suresh" })], crew, "Suna full day");
     expect(r.items).toHaveLength(1);
     expect(r.unmatched).toEqual([]);
   });

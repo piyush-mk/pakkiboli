@@ -49,5 +49,5 @@ export const POST = route(async (d, req: Request) => {
   const { text } = await transcribe(wav, lang.data, terms);
   if (!text) throw new HttpError(400, "too_short");
   const said = await chatJson(SAID_SYSTEM, saidInput(names, lang.data, text), "attendance", SAID_SCHEMA, (x) => SaidReply.parse(x));
-  return NextResponse.json(mapSaid(said.workers, crew, text));
+  return NextResponse.json(mapSaid(said.workers, crew, text, lang.data));
 });
