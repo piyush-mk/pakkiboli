@@ -166,5 +166,22 @@
  "e_not_record": "ಈ ಪುಟವು ಕೆಲಸದ ದಿನಗಳ ದಾಖಲೆಯಂತೆ ಕಾಣುತ್ತಿಲ್ಲ. ಮತ್ತೊಂದು ಫೋಟೋವನ್ನು ಪ್ರಯತ್ನಿಸಿ.",
  "e_paper_failed": "ಪುಟವನ್ನು ಓದಲು ಸಾಧ್ಯವಿಲ್ಲ. ಉತ್ತಮ ಬೆಳಕಿನಲ್ಲಿ ಸ್ಪಷ್ಟವಾದ ಫೋಟೋವನ್ನು ತೆಗೆದುಕೊಳ್ಳಿ.",
  "e_bad_photo": "ಆ ಫೈಲ್ ನಾವು ಓದಲು ಸಾಧ್ಯವಾಗುವ ಫೋಟೋ ಅಲ್ಲ.",
- "e_check_dates": "ದಿನಾಂಕಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಪ್ರತಿ ದಿನವು ಒಮ್ಮೆ ಮಾತ್ರ ಇರಬಹುದು, ಮತ್ತು ಭವಿಷ್ಯದಲ್ಲಿ ಅಲ್ಲ."
+ "e_check_dates": "ದಿನಾಂಕಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಪ್ರತಿ ದಿನವು ಒಮ್ಮೆ ಮಾತ್ರ ಇರಬಹುದು, ಮತ್ತು ಭವಿಷ್ಯದಲ್ಲಿ ಅಲ್ಲ.",
+ "deleteMine": "Delete my record",
+ "deleteWhat": "This removes your days, money, recordings and photos for every contractor. Links you sent will stop working. It cannot be undone.",
+ "deleteYes": "Yes, delete everything",
+ "remindMe": "Remind me every evening",
+ "remindWhat": "This adds a daily reminder at 7 in the evening to your phone's calendar.",
+ "remindTitle": "Note today's work",
+ "myCrew": "My workers",
+ "crewHelp": "The workers who sent you a link, on this phone.",
+ "crewSay": "Say who worked today",
+ "crewExample": "For example: Suna full day, Raju half day, paid 300.",
+ "crewCheck": "Check before sending",
+ "crewSend": "Send these answers",
+ "crewNone": "No worker has sent you a link yet.",
+ "crewNoDay": "Nothing written by this worker for today",
+ "crewUnknown": "Couldn't match this name",
+ "waitingCount": "days to check",
+ "forget": "Remove from this phone"
 }

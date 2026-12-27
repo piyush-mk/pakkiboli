@@ -166,5 +166,22 @@
  "e_not_record": "આ પૃષ્ઠ કામકાજના દિવસોનો રેકોર્ડ જેવું લાગતું નથી. બીજો ફોટો અજમાવો.",
  "e_paper_failed": "આ પૃષ્ઠ વાંચી શકાયું નથી. સારા પ્રકાશમાં સ્પષ્ટ ફોટો લો.",
  "e_bad_photo": "તે ફાઇલ એવો ફોટો નથી જેને અમે વાંચી શકીએ.",
- "e_check_dates": "તારીખો તપાસો. દરેક દિવસ ફક્ત એક જ વાર હોઈ શકે છે, અને ભવિષ્યમાં નહીં."
+ "e_check_dates": "તારીખો તપાસો. દરેક દિવસ ફક્ત એક જ વાર હોઈ શકે છે, અને ભવિષ્યમાં નહીં.",
+ "deleteMine": "Delete my record",
+ "deleteWhat": "This removes your days, money, recordings and photos for every contractor. Links you sent will stop working. It cannot be undone.",
+ "deleteYes": "Yes, delete everything",
+ "remindMe": "Remind me every evening",
+ "remindWhat": "This adds a daily reminder at 7 in the evening to your phone's calendar.",
+ "remindTitle": "Note today's work",
+ "myCrew": "My workers",
+ "crewHelp": "The workers who sent you a link, on this phone.",
+ "crewSay": "Say who worked today",
+ "crewExample": "For example: Suna full day, Raju half day, paid 300.",
+ "crewCheck": "Check before sending",
+ "crewSend": "Send these answers",
+ "crewNone": "No worker has sent you a link yet.",
+ "crewNoDay": "Nothing written by this worker for today",
+ "crewUnknown": "Couldn't match this name",
+ "waitingCount": "days to check",
+ "forget": "Remove from this phone"
 }

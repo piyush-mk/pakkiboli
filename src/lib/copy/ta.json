@@ -166,5 +166,22 @@
  "e_not_record": "இந்தப் பக்கம் வேலை நாட்களின் பதிவாகத் தெரியவில்லை. வேறொரு புகைப்படத்தை முயற்சிக்கவும்.",
  "e_paper_failed": "பக்கத்தைப் படிக்க முடியவில்லை. நல்ல வெளிச்சத்தில் தெளிவான புகைப்படம் எடுக்கவும்.",
  "e_bad_photo": "அந்த கோப்பு நாங்கள் படிக்கக்கூடிய புகைப்படம் அல்ல.",
- "e_check_dates": "தேதிகளைச் சரிபார்க்கவும். ஒவ்வொரு நாளும் ஒரு முறை மட்டுமே இருக்க முடியும், எதிர்காலத்தில் இருக்க முடியாது."
+ "e_check_dates": "தேதிகளைச் சரிபார்க்கவும். ஒவ்வொரு நாளும் ஒரு முறை மட்டுமே இருக்க முடியும், எதிர்காலத்தில் இருக்க முடியாது.",
+ "deleteMine": "Delete my record",
+ "deleteWhat": "This removes your days, money, recordings and photos for every contractor. Links you sent will stop working. It cannot be undone.",
+ "deleteYes": "Yes, delete everything",
+ "remindMe": "Remind me every evening",
+ "remindWhat": "This adds a daily reminder at 7 in the evening to your phone's calendar.",
+ "remindTitle": "Note today's work",
+ "myCrew": "My workers",
+ "crewHelp": "The workers who sent you a link, on this phone.",
+ "crewSay": "Say who worked today",
+ "crewExample": "For example: Suna full day, Raju half day, paid 300.",
+ "crewCheck": "Check before sending",
+ "crewSend": "Send these answers",
+ "crewNone": "No worker has sent you a link yet.",
+ "crewNoDay": "Nothing written by this worker for today",
+ "crewUnknown": "Couldn't match this name",
+ "waitingCount": "days to check",
+ "forget": "Remove from this phone"
 }
