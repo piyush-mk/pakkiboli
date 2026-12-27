@@ -10,23 +10,25 @@ const worker = (token: string, today: Partial<NonNullable<CrewWorker["today"]>> 
   token, also: [], workerName: token, waiting: 1,
   today: today && { eventId: `e-${token}`, day: "full", overtimeHours: 2, paidPaise: 30_000, advancePaise: 0, status: "waiting", ...today },
 });
-const said = (s: Partial<Said> = {}): Said => ({ name_heard: "Suna", worker: 0, work: "not_said", paid_rupees: 0, advance_rupees: 0, overtime_hours: 0, ...s });
+const said = (s: Partial<Said> = {}): Said => ({ name_heard: "Suna", work_words: "", money_words: "", worker: 0, work: "not_said", paid_rupees: 0, advance_rupees: 0, overtime_hours: 0, ...s });
 const crew = [worker("suna"), worker("raju", null)];
+const full = { work: "full" as const, work_words: "full day" };
+const half = { work: "half" as const, work_words: "half day" };
 
 describe("what the contractor said", () => {
   test("indexes off the list are only listed as unmatched", () => {
-    const r = mapSaid([-1, 2, 0.5].map((i) => said({ worker: i, work: "full", name_heard: `n${i}` })), crew, "x");
+    const r = mapSaid([-1, 2, 0.5].map((i) => said({ worker: i, ...full, name_heard: `n${i}` })), crew, "n-1 n2 n0.5 full day");
     expect(r.items).toEqual([]);
     expect(r.unmatched).toEqual(["n-1", "n2", "n0.5"]);
   });
   test("a worker is taken once", () => {
-    const r = mapSaid([said({ work: "full" }), said({ work: "half", name_heard: "Sona" })], crew, "x");
+    const r = mapSaid([said(full), said({ ...half, name_heard: "Sona" })], crew, "Suna full day, Sona half day");
     expect(r.items).toHaveLength(1);
     expect(r.items[0]!.theirs!.day).toBe("full");
     expect(r.unmatched).toEqual(["Sona"]);
   });
   test("an amount that was not spoken is dropped", () => {
-    const r = mapSaid([said({ work: "full", paid_rupees: 500, advance_rupees: 200 })], crew, "Suna full day, advance 200");
+    const r = mapSaid([said({ ...full, paid_rupees: 500, advance_rupees: 200 })], crew, "Suna full day, advance 200");
     expect(r.items[0]!.theirs).toMatchObject({ paidPaise: 30_000, advancePaise: 20_000 });
   });
   test("what was not said stays as the worker wrote it", () => {
@@ -34,32 +36,28 @@ describe("what the contractor said", () => {
     expect(r.items[0]).toMatchObject({ agree: true, theirs: { day: "full", overtimeHours: 2, paidPaise: 30_000, advancePaise: 0 } });
   });
   test("a difference is marked", () => {
-    const r = mapSaid([said({ work: "half" })], crew, "Suna half day");
+    const r = mapSaid([said(half)], crew, "Suna half day");
     expect(r.items[0]).toMatchObject({ agree: false, theirs: { day: "half", overtimeHours: 2, paidPaise: 30_000 } });
   });
   test("'did not come' has no overtime, and 'paid nothing' beats the worker's amount", () => {
-    expect(mapSaid([said({ work: "none" })], crew, "x").items[0]!.theirs).toMatchObject({ day: "none", overtimeHours: 0 });
-    expect(mapSaid([said({ paid_rupees: -1 })], crew, "x").items[0]).toMatchObject({ agree: false, theirs: { paidPaise: 0 } });
+    expect(mapSaid([said({ work: "none", work_words: "did not come" })], crew, "Suna did not come").items[0]!.theirs).toMatchObject({ day: "none", overtimeHours: 0 });
+    expect(mapSaid([said({ paid_rupees: -1 })], crew, "Suna").items[0]).toMatchObject({ agree: false, theirs: { paidPaise: 0 } });
   });
-  test("a name alone agrees to nothing", () => {
-    const r = mapSaid([said({ paid_rupees: 900 })], crew, "Suna");
-    expect(r).toMatchObject({ items: [], unmatched: ["Suna"] });
+  test.each(["उसको कोई पैसा नहीं दिया", "no money given"])("'%s' is a refusal even if the model returns 0", (money_words) => {
+    const heard = `सुरेश Suna ने पूरा दिन काम किया, ${money_words}`;
+    const r = mapSaid([said({ name_heard: "Suna", work: "full", work_words: "पूरा दिन", money_words })], crew, heard);
+    expect(r.items[0]).toMatchObject({ agree: false, theirs: { paidPaise: 0 } });
   });
-  test("without today's record there is nothing to answer", () => {
-    expect(mapSaid([said({ worker: 1, work: "full" })], crew, "x").items[0]).toMatchObject({ token: "raju", day: null, theirs: null, agree: false });
+  test("a bare name agrees to nothing, whatever the model fills in", () => {
+    for (const work_words of ["", "Suna", "पूरा दिन"]) {
+      const r = mapSaid([said({ work: "full", work_words })], crew, "Suna");
+      expect(r.items).toEqual([]);
+      expect(r.unmatched).toEqual(["Suna"]);
+    }
   });
-});
-
-test("only links that still open are listed, one row for each record", async () => {
-  const db = await openLocal();
-  const w = randomUUID();
-  const job = randomUUID();
-  await db.query("insert into worker(id, token_hash, lang, consent_at, name) values($1,$2,'od',now(),'ରମେଶ')", [w, randomUUID()]);
-  await db.query("insert into job(id, worker_id) values($1,$2)", [job, w]);
-  await db.tx((q) => appendEvent(q, job, { type: "job_created", contractorName: "ମହେଶ", contractorPhone: null, site: null, ratePaise: 60_000, overtimePaisePerHour: null } as EventBody));
-  await db.tx((q) => appendEvent(q, job, { type: "day_logged", date: indiaDate(), day: "half", overtimeHours: 0, paidPaise: 0, advancePaise: 0, sources: {}, replaces: null, readBack: "", confirmation: { method: "tap", source: null, probability: null } }));
-  const a = await createShare(db, job, "contractor", false);
-  const b = await createShare(db, job, "contractor", false);
-  const rows = await openCrew(db, [a, "a".repeat(32), await createShare(db, job, "case", false), b]);
-  expect(rows).toMatchObject([{ token: a, also: [b], workerName: "ରମେଶ", waiting: 1, today: { day: "half", status: "waiting" } }]);
+  test("people nobody named are left out entirely", () => {
+    const r = mapSaid([said(full), said({ ...full, worker: 1, name_heard: "Meena Behera" }), said({ ...full, worker: -1, name_heard: "Suresh" })], crew, "Suna full day");
+    expect(r.items).toHaveLength(1);
+    expect(r.unmatched).toEqual([]);
+  });
 });

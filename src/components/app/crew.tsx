@@ -2,6 +2,7 @@
 
 import { Check, Mic, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { CrewWorker, SaidItem, SaidResult } from "@/lib/crew";
 import { COPY, errorText } from "@/lib/i18n";
@@ -125,6 +126,8 @@ export function Crew({ lang: first }: { lang: Lang }) {
         break;
       }
     }
+    const sent = said.items.filter((x) => x.theirs && !left.includes(x)).length;
+    if (sent) toast.success(`✓ ${sent}`);
     setSaid(failed ? { ...said, items: left } : null);
     setError(failed);
     await load();

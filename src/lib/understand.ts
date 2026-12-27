@@ -234,6 +234,9 @@ export function fixRupees(raw: Raw, text: string, draft: DraftEntry[] | null): R
   const inMeaning = lost && NUMBER_WORD.test(text) && !raw.amounts.some((a) => a.rupees > 0) && money(raw.meaning).length === 1 ? money(raw.meaning) : [];
   // "Which days" needs a word for day. Without one, they want the total.
   const intent = raw.intent === "unpaid" && !DAY_WORD.test(text) ? ("balance" as const) : raw.intent === "balance" && WHICH_DAY.test(text) ? ("unpaid" as const) : raw.intent;
+  const heard = money(text);
+  // Some amounts may be spoken as words beside the digits, and then the digits don't tell the whole story.
+  const inWordsOnly = NUMBER_WORD.test(text.replace(/\p{Nd}/gu, " "));
   return {
     ...raw,
     intent,
@@ -244,6 +247,9 @@ export function fixRupees(raw: Raw, text: string, draft: DraftEntry[] | null): R
       // "Didn't get paid" must never turn into a share of the pay.
       if (!(a.rupees > 0) && a.what_happened.startsWith("got_") && NOT.test(a.words || text)) return { ...a, what_happened: "refused_or_denied" as const };
       if (!(a.rupees > 0) && said.length === 1 && said[0]! > 0) return { ...a, rupees: said[0]!, size: "rupees_said" as const };
+      // "300" was once returned as 200. With only digits spoken, an amount must be one of them.
+      if (a.rupees > 0 && heard.length && !inWordsOnly && !heard.includes(a.rupees) && !known.has(a.rupees))
+        return heard.length === 1 && raw.amounts.length === 1 ? { ...a, rupees: heard[0]! } : { ...a, rupees: 0, size: "amount_not_said" as const };
       if (a.rupees > 0 && !anyNumber && !known.has(a.rupees)) return { ...a, rupees: 0, size: "amount_not_said" as const };
       return a;
     }),

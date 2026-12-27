@@ -140,6 +140,13 @@ describe("which day is meant", () => {
 });
 
 describe("putting money in the right place", () => {
+  const amt = (rupees: number) => ({ meaning: "x", intent: "log" as const, days: [], amounts: [{ when: "today" as const, words: "", rupees, what_happened: "got_as_wages" as const, size: "rupees_said" as const, adds: "not_said" as const }] });
+  test("an amount that differs from the only number heard is corrected", () => {
+    expect(fixRupees(amt(200), "आज काम किया, 300 रुपये मिले", null).amounts[0]!.rupees).toBe(300);
+    expect(fixRupees(amt(200), "300 में से कुछ, 500 रेट है", null).amounts[0]!.rupees).toBe(0);
+    expect(fixRupees(amt(250), "ढाई सौ मिले", null).amounts[0]!.rupees).toBe(250);
+    expect(fixRupees(amt(500), "200 मिले और तीन सौ भी", null).amounts[0]!.rupees).toBe(500);
+  });
   test("overtime hours are never added to the money", () => {
     const raw = { meaning: "600 and 2 hours overtime", intent: "log" as const, days: [], amounts: [["600 cash mila", 600], ["2 ghanta OT", 0]].map(([words, rupees]) => ({ when: "today" as const, words: words as string, rupees: rupees as number, what_happened: "got_as_wages" as const, size: "rupees_said" as const, adds: "not_said" as const })) };
     expect(fixRupees(raw, "aaj full day kiya, 600 cash mila, 2 ghanta OT bhi", null).amounts.map((a) => a.rupees)).toEqual([600, 0]);
