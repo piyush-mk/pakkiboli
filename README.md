@@ -58,4 +58,8 @@ To put it online, set `SARVAM_API_KEY` and `DATABASE_URL` (Postgres), then run `
 
 ## Status
 
-The live app is ahead of this repo. The worker's app is here. The contractor's link and the printable record come in the next pull request.
+The worker's app, the contractor's link and the printable record are here. The live app is a little ahead of this repo, and the newer features arrive in the next pull requests.
+
+**The contractor's link.** The worker sends a private link. The contractor sees each day without logging in, and agrees or says what was different. Both versions stay on the record. The link works for 30 days, only a fingerprint of it is stored, and it never carries the worker's voice.
+
+**The record.** One page to print or show, with every day, the money, and what the contractor said. The worker chooses whether their recordings come with it. It isn't a legal ruling.

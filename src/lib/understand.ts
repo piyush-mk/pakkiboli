@@ -2,6 +2,7 @@ import { z } from "zod";
 import { addDays, loggableDates, weekday } from "./dates";
 import { chatJson, choose, type Transcript } from "./sarvam";
 import type { DraftEntry, Source } from "./types";
+import { NO_WORD } from "./words";
 
 const WHEN = ["today", "yesterday", "day_before_yesterday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 const DAY = ["full", "half", "none", "not_said"] as const;
@@ -264,5 +265,7 @@ export async function readAnswer(asked: string, said: string): Promise<{ answer:
     change: "They give a different or extra day, amount, hours or type of payment, even if they also say yes.",
     unclear: "Silence, noise, a question, talking to someone else, asking to repeat, \"haan bolo\", \"haan?\" or \"hello\" as in \"go on, I am listening\", or anything that is not clearly one of the others.",
   });
+  // "না ভুল" (no, wrong) once scored 0.89 as a yes. A spoken no always wins, and we ask again.
+  if (r.choice === "yes" && NO_WORD.test(said)) return { answer: "unclear", p: 1 };
   return { answer: r.choice, p: r.p };
 }
