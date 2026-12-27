@@ -40,7 +40,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-lg">
         <Row k={c.workerIs} v={quickName(s.workerName ?? "", lang)} />
         <Row k={c.contractorIs} v={[s.job.contractorName, s.job.contractorPhone, s.job.site].filter(Boolean).join(", ")} />
-        <Row k={c.perDay} v={(s.job.rates ?? []).map((r, i) => `${money(r.ratePaise)}${i ? ` (${formatDate(r.from, "dayMonth", loc)} ${c.sinceDay})` : ""}`).join(", ") || money(s.job.ratePaise)} />
+        <Row k={c.perDay} v={(s.job.rates ?? []).map((r, i) => `${i ? `${formatDate(r.from, "dayMonth", loc)}: ` : ""}${money(r.ratePaise)}`).join(". ") || money(s.job.ratePaise)} />
         <Row k={c.madeOn} v={`${formatDate(s.today, "dayMonth", loc)} ${s.today.slice(0, 4)}`} />
       </dl>
 

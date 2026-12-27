@@ -4,7 +4,7 @@
  */
 const any = (...parts: string[]) => new RegExp(parts.join("|"), "iu");
 
-export const NUMBER_WORD = any("\\p{Nd}", "सौ|हज़ार|हजार|शे(?=\\s|$)", "ଶହ|ହଜାର", "শো|হাজার", "వంద|వేల|వెయ్యి", "நூறு|நூற்|ஆயிர", "ನೂರ|ಸಾವಿರ", "നൂറ|ആയിര", "સો(?=\\s|$)|હજાર", "ਸੌ|ਹਜ਼ਾਰ|ਹਜਾਰ", "\\b(?:hundred|thousand|sau|hazaa?r)\\b");
+export const NUMBER_WORD = any("\\p{Nd}", "सौ|हज़ार|हजार|शे(?=\\s|$)", "ଶହ|ହଜାର", "শো|হাজার", "వంద|వేల|వెయ్యి|ందల|నూరు|నూట", "நூறு|நூற்|ஆயிர", "ನೂರ|ಸಾವಿರ", "നൂറ|ആയിര", "સો(?=\\s|$)|હજાર", "ਸੌ|ਹਜ਼ਾਰ|ਹਜਾਰ", "\\b(?:hundred|thousand|sau|hazaa?r)\\b");
 export const RUPEE_WORD = any("रुप", "ଟଙ୍କା", "টাকা", "రూపా", "ரூபா", "ರೂಪಾ", "രൂപ", "રૂપિ", "ਰੁਪ", "\\brs\\b|rupee|rupay|₹");
 /** Anything about being paid. A share of the pay is never written unless one of these was said. */
 export const MONEY_WORD = any(RUPEE_WORD.source,
@@ -18,6 +18,14 @@ export const ADVANCE_WORD = any("एडवांस|अडवांस|ॲडव
 export const OVERTIME_WORD = any("ओवर\\s?टाइम|ओव्हर\\s?टाइम|ओटी", "ଓଭର\\s?ଟାଇମ", "ওভার\\s?টাইম", "ఓవర్\u200c?\\s?టైమ్", "ஓவர்\\s?டைம்|ஓடி", "ಓವರ್\u200c?\\s?ಟೈಮ್", "ഓവർ\\s?ടൈം", "ઓવર\\s?ટાઇમ|ઓવર\\s?ટાઈમ", "ਓਵਰ\\s?ਟਾਈਮ", "over\\s?time|\\bot\\b");
 export const HOURS = /(\d+(?:\.\d+)?)\s*(?:घंट|घण्ट|तास|ଘଣ୍ଟା|ঘণ্টা|ఘంట|గంట|மணி|ಗಂಟೆ|മണിക്കൂ|કલાક|ਘੰਟ|hours?|hrs?|ghant)/iu;
 export const DAY_WORD = any("दिन|दिवस|तारीख", "ଦିନ|ତାରିଖ", "দিন|তারিখ", "రోజు|తేదీ", "நாள்|நாளு|தேதி", "ದಿನ|ತಾರೀಖು", "ദിവസ|തീയതി", "દિવસ|તારીખ", "ਦਿਨ|ਤਾਰੀਖ", "\\bdays?\\b|\\bdates?\\b|\\bdin\\b");
+
+const word = (...w: string[]) => `(?<![\\p{L}\\p{M}])(?:${w.join("|")})(?![\\p{L}\\p{M}])`;
+/** "No" or "wrong". If one of these is heard, the reply is never a yes, however sure the model is. */
+export const NO_WORD = new RegExp([NOT.source, word("ना", "न", "ନା", "ନାଁ", "না", "ના", "ਨਾ", "ਨਾਂ", "na", "naa", "nope"),
+  "गलत|ग़लत|चूक|चुक", "ଭୁଲ|ମିଛ", "ভুল|মিথ্যা", "కాదు|తప్పు|వద్దు", "தப்பு|தவறு|வேண்டா", "ತಪ್ಪು|ಬೇಡ", "അല്ല|തെറ്റ|വേണ്ട", "ખોટ|ભૂલ", "ਗਲਤ|ਗ਼ਲਤ", "मत लिख|नको", "\\bwrong\\b|\\bgalat\\b|\\bbhul\\b|\\bincorrect\\b"].join("|"), "iu");
+
+/** Anything that could point to a day other than the one being talked about. */
+export const OTHER_DAY = any("कल|काल|परसो|परवा|पिछल|मागच|पहले|आधी", "କାଲି|ପରଦିନ|ପଅରଦିନ|ପଅରି|ଆଗ|ଗତ", "কাল|পরশু|আগে|গত", "నిన్న|మొన్న|క్రితం|గత", "நேற்|நேத்|முந்தா|முன்|கடந்த", "ನಿನ್ನೆ|ಮೊನ್ನೆ|ಹಿಂದೆ|ಕಳೆದ", "ഇന്നലെ|മിനി|മുമ്പ|മുൻപ|കഴിഞ്ഞ", "કાલ|પરમ|પહેલા|ગયા", "ਕੱਲ|ਕਲ|ਪਰਸੋ|ਪਹਿਲ|ਪਿਛਲ", "yesterday|before|\\bago\\b|\\blast\\b|\\bkal\\b|\\bkaal\\b|parso|pichh?le|\\bpehle\\b", "तारीख|ତାରିଖ|তারিখ|తేదీ|தேதி|ತಾರೀಖ|തീയതി|તારીખ|ਤਾਰੀਖ|\\bdate\\b");
 
 /** "Which days", as opposed to "how many days" or "how much". */
 export const WHICH_DAY = any("(?:किस|किन|कौन).{0,14}दिन|कोण.{0,10}दिवस", "କେଉଁ.{0,10}ଦିନ", "কোন.{0,10}দিন", "(?:^|\\s)ఏ.{0,10}రోజు", "எந்த.{0,10}நாள", "ಯಾವ.{0,10}ದಿನ", "(?:ഏത്|ഏതൊക്കെ).{0,10}ദിവസ", "(?:કયા|ક્યા|કઈ).{0,10}દિવસ", "(?:ਕਿਹੜ|ਕਿਸ|ਕਿਨ੍ਹਾਂ).{0,12}ਦਿਨ", "\\b(?:which|what)\\b.{0,10}\\bdays?\\b|\\b(?:kis|kaun).{0,14}\\bdin\\b");

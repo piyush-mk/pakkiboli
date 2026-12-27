@@ -97,21 +97,23 @@ export function Home({ state, setState, onAdd }: { state: AppState; setState: (s
             {b.advancePaise > 0 && <Row k={c.advance} v={`− ${money(b.advancePaise)}`} />}
           </dl>
           {b.unpricedOvertimeHours > 0 && <p className="mt-2 text-muted-foreground">{c.noOvertimeRate}</p>}
-          {state.days.length > 0 && <Button variant="outline" className="mt-5 h-14 w-full justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setAccount(true)}><ReceiptText className="size-5" />{c.fullAccount}</Button>}
-          <Button variant="outline" className={`${state.days.length ? "mt-2" : "mt-5"} h-14 w-full justify-start gap-3 bg-card px-4 text-lg font-semibold`} onClick={() => setPay(true)}><IndianRupee className="size-5" />{c.payAndOld}</Button>
-          <Button variant="outline" className="mt-2 h-auto min-h-14 w-full justify-start gap-3 bg-card px-4 py-2 text-left text-lg font-semibold whitespace-normal" onClick={() => setPaper(true)}><Camera className="size-5" />{c.addPaper}</Button>
+          {state.days.length > 0 && <Button variant="outline" className="mt-5 h-auto min-h-14 w-full justify-start gap-3 bg-card px-4 py-2 text-left text-lg font-semibold whitespace-normal" onClick={() => setAccount(true)}><ReceiptText className="size-5" />{c.fullAccount}</Button>}
         </section>
 
         <Muster state={state} copy={c} onOpen={setOpen} />
 
-        {state.days.length > 0 && (
-          <div className="mt-6 grid gap-2">
-            <Button variant="outline" className="h-14 justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setSharing("contractor")}><Send className="size-5" />{c.askContractor}</Button>
-            <Button variant="outline" className="h-14 justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setSharing("case")}><FileText className="size-5" />{c.caseFile}</Button>
-            <Button variant="outline" className="h-auto min-h-14 justify-start gap-3 bg-card px-4 py-2 text-left text-lg font-semibold whitespace-normal" onClick={() => setTelling(true)}><MessageSquareText className="size-5" />{c.sayWhat}</Button>
-            <Button variant={state.hasKey ? "ghost" : "outline"} className={`h-14 justify-start gap-3 px-4 text-lg font-semibold ${state.hasKey ? "" : "border-2 border-haldi bg-card"}`} onClick={() => setKeyOpen(true)}><KeyRound className="size-5" />{c.keepSafe}</Button>
-          </div>
-        )}
+        <div className="mt-7 grid gap-2 lg:grid-cols-2">
+          {state.days.length > 0 && (
+            <>
+              <Tool icon={<Send />} label={c.askContractor} onClick={() => setSharing("contractor")} />
+              <Tool icon={<FileText />} label={c.caseFile} onClick={() => setSharing("case")} />
+              <Tool icon={<MessageSquareText />} label={c.sayWhat} onClick={() => setTelling(true)} />
+              <Tool icon={<KeyRound />} label={c.keepSafe} onClick={() => setKeyOpen(true)} strong={!state.hasKey} />
+            </>
+          )}
+          <Tool icon={<IndianRupee />} label={c.payAndOld} onClick={() => setPay(true)} />
+          <Tool icon={<Camera />} label={c.addPaper} onClick={() => setPaper(true)} />
+        </div>
         <p className={`mt-6 flex items-center gap-2 ${state.intact ? "text-muted-foreground" : "font-semibold text-brick"}`}>
           {state.intact ? <ShieldCheck className="size-5 shrink-0" /> : <ShieldAlert className="size-5 shrink-0" />}
           {state.intact ? c.recordOk : c.recordBad}
@@ -130,6 +132,11 @@ export function Home({ state, setState, onAdd }: { state: AppState; setState: (s
     </div>
   );
 }
+
+/** One thing the worker can do. The strong one still needs doing. */
+const Tool = ({ icon, label, onClick, strong }: { icon: React.ReactNode; label: string; onClick: () => void; strong?: boolean }) => (
+  <Button variant="outline" className={`h-auto min-h-14 justify-start gap-3 bg-card px-4 py-2 text-left text-lg font-semibold whitespace-normal [&_svg]:size-5 ${strong ? "border-2 border-haldi" : ""}`} onClick={onClick}>{icon}{label}</Button>
+);
 
 const Row = ({ k, v }: { k: string; v: string }) => (
   <>

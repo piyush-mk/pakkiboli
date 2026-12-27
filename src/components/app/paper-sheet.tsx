@@ -100,12 +100,12 @@ function Body({ state, copy: c, onDone }: { state: AppState; copy: Copy; onDone:
       {rows && (
         <ul className="grid gap-3">
           {rows.map((r) => (
-            <li key={r.key} className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3">
+            <li key={r.key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-x-2 gap-y-3 rounded-lg border bg-card p-3">
               <label className="grid gap-1"><span className="text-muted-foreground">{c.date}</span>
                 <Input type="date" value={r.date} max={state.today} min={addDays(state.today, -400)} aria-invalid={!r.date || twice.has(r.date)} onChange={(e) => change(r.key, { date: e.target.value })} className="h-12 bg-background text-base" /></label>
               <div className="flex items-end gap-2">
                 <label className="grid min-w-0 flex-1 gap-1"><span className="text-muted-foreground">{c.work}</span>
-                  <select value={r.day} onChange={(e) => change(r.key, { day: e.target.value as DayType })} className="h-12 w-full min-w-0 rounded-md border border-input bg-background px-2 text-base">
+                  <select value={r.day} onChange={(e) => change(r.key, { day: e.target.value as DayType })} className="h-12 w-full min-w-0 rounded-md border border-input bg-background px-1.5 text-base">
                     {(["full", "half", "none", "unsaid"] as const).map((d) => <option key={d} value={d}>{c[d]}</option>)}
                   </select></label>
                 <Button variant="ghost" size="icon" className="size-12 shrink-0" aria-label={c.removeRow} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}><X className="size-5" /></Button>

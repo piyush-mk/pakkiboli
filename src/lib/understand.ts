@@ -2,7 +2,7 @@ import { z } from "zod";
 import { addDays, loggableDates, weekday } from "./dates";
 import { chatJson, choose, type Transcript } from "./sarvam";
 import type { DraftEntry, PayShare, Source } from "./types";
-import { ADVANCE_WORD, DAY_WORD, HOURS, MONEY_WORD, NOT, NUMBER_WORD, OVERTIME_WORD, RUPEE_WORD, WEEKDAY_WORDS, WHICH_DAY } from "./words";
+import { ADVANCE_WORD, DAY_WORD, HOURS, MONEY_WORD, NO_WORD, NOT, NUMBER_WORD, OTHER_DAY, OVERTIME_WORD, RUPEE_WORD, WEEKDAY_WORDS, WHICH_DAY } from "./words";
 
 const WHEN = ["today", "yesterday", "day_before_yesterday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 const DAY = ["full", "half", "none", "not_said"] as const;
@@ -107,6 +107,13 @@ function whenFor(date: string, today: string): (typeof WHEN)[number] {
   return ago === 0 ? "today" : ago === 1 ? "yesterday" : ago === 2 ? "day_before_yesterday" : (REAL_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()] as (typeof WHEN)[number]);
 }
 
+/** The model may drift to another day when none was named. Then it is the day being talked about. */
+export function fixUnnamedDay(raw: Raw, text: string, usual: (typeof WHEN)[number], known: (typeof WHEN)[number][]): Raw {
+  if (OTHER_DAY.test(text) || WEEKDAY_WORDS.some(([re]) => re.test(text))) return raw;
+  const fix = <T extends { when: (typeof WHEN)[number] }>(x: T): T => (x.when === "today" || x.when === usual || known.includes(x.when) ? x : { ...x, when: usual });
+  return { ...raw, days: raw.days.map(fix), amounts: raw.amounts.map(fix) };
+}
+
 /** If exactly one weekday was spoken and only one day is being described, trust the word over the model. */
 export function fixWeekday(raw: Raw, text: string): Raw {
   const spoken = WEEKDAY_WORDS.filter(([re]) => re.test(text)).map(([, d]) => d);
@@ -132,6 +139,10 @@ const TOPS_UP = { more_on_top: "more", total_or_instead: "total" } as const;
 /** "That was an advance" about money already in the note: the model may drop the amount instead of moving it. */
 export function fixKind(raw: Raw, text: string, draft: DraftEntry[] | null, today: string): Raw {
   const paid = (draft ?? []).filter((e) => e.paidPaise);
+  if (paid.length === 1 && ADVANCE_WORD.test(text) && !NOT.test(text) && !numbersIn(text).length && raw.amounts.length) {
+    const same = (a: Raw["amounts"][number]) => a.rupees * 100 === paid[0]!.paidPaise && (a.what_happened === "got_as_wages" || a.what_happened === "got_but_kind_not_clear");
+    if (raw.amounts.some(same) && !raw.amounts.some((a) => a.what_happened === "got_as_advance")) return { ...raw, amounts: raw.amounts.map((a) => (same(a) ? { ...a, what_happened: "got_as_advance" as const } : a)) };
+  }
   if (paid.length !== 1 || !ADVANCE_WORD.test(text) || raw.amounts.some((a) => a.what_happened.startsWith("got_")) || (NOT.test(text) && raw.amounts.some((a) => a.what_happened === "refused_or_denied"))) return raw;
   const { date, paidPaise } = paid[0]!;
   return { ...raw, intent: "log", amounts: [...raw.amounts, { when: whenFor(date, today), words: "", rupees: paidPaise! / 100, what_happened: "got_as_advance", size: "rupees_said", adds: "not_said" }] };
@@ -216,7 +227,11 @@ export function fixRupees(raw: Raw, text: string, draft: DraftEntry[] | null): R
   const known = new Set((draft ?? []).flatMap((e) => [e.paidPaise, e.advancePaise, (e.unclearRupees ?? 0) * 100]).filter(Boolean).map((p) => p! / 100));
   const anyNumber = NUMBER_WORD.test(text) || RUPEE_WORD.test(text);
   // With one payment and one amount in the whole sentence, they belong together. Hours and small counts are not money.
-  const inText = raw.amounts.length === 1 ? numbersIn(text.replace(new RegExp(HOURS, "giu"), " ")).filter((n) => n >= 20) : [];
+  const money = (x: string) => numbersIn(x.replace(new RegExp(HOURS, "giu"), " ")).filter((n) => n >= 20);
+  const lost = raw.amounts.filter((a) => !(a.rupees > 0) && a.what_happened.startsWith("got_")).length === 1;
+  const inText = lost && raw.amounts.length === 1 ? money(text) : [];
+  // A number said in words, which the model wrote in its summary but not in the amount.
+  const inMeaning = lost && NUMBER_WORD.test(text) && !raw.amounts.some((a) => a.rupees > 0) && money(raw.meaning).length === 1 ? money(raw.meaning) : [];
   // "Which days" needs a word for day. Without one, they want the total.
   const intent = raw.intent === "unpaid" && !DAY_WORD.test(text) ? ("balance" as const) : raw.intent === "balance" && WHICH_DAY.test(text) ? ("unpaid" as const) : raw.intent;
   return {
@@ -224,8 +239,8 @@ export function fixRupees(raw: Raw, text: string, draft: DraftEntry[] | null): R
     intent,
     // "Worked the full day" is sometimes heard as "got the full pay". Payment needs a word for payment.
     amounts: raw.amounts.filter((a) => a.rupees > 0 || MONEY_WORD.test(text)).map((a) => {
-      const inWords = numbersIn(a.words);
-      const said = inWords.length ? inWords : inText;
+      const inWords = money(a.words);
+      const said = inWords.length ? inWords : inText.length ? inText : inMeaning;
       // "Didn't get paid" must never turn into a share of the pay.
       if (!(a.rupees > 0) && a.what_happened.startsWith("got_") && NOT.test(a.words || text)) return { ...a, what_happened: "refused_or_denied" as const };
       if (!(a.rupees > 0) && said.length === 1 && said[0]! > 0) return { ...a, rupees: said[0]!, size: "rupees_said" as const };
@@ -264,7 +279,7 @@ export async function understand(text: string, today: string, defaultDate: strin
     }
     return r;
   });
-  return resolve(fixKind(fixOvertime(fixWeekday(fixRupees(raw, text, draft), text), text), text, draft, today), today, draft);
+  return resolve(fixKind(fixOvertime(fixWeekday(fixUnnamedDay(fixRupees(raw, text, draft), text, whenFor(defaultDate, today), (draft ?? []).map((e) => whenFor(e.date, today))), text), text), text, draft, today), today, draft);
 }
 
 function clean(s: string) { return s.normalize("NFC").toLowerCase().replace(/[\p{P}\p{S}\s]+/gu, ""); }
@@ -329,6 +344,7 @@ export function toDraft(u: Understood, t: Transcript, clip: { id: string; sha256
         d.unclearRupees = (d.unclearRupees ?? 0) + m.rupees;
       }
     }
+    if (d.paidPaise && d.paidShare === "not_said") d.paidShare = null; // One clear amount is enough.
     byDate.set(e.date, d);
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -344,6 +360,8 @@ export async function readAnswer(asked: string, said: string): Promise<{ answer:
     change: "They give a different or extra day, amount, hours or type of payment, even if they also say yes.",
     unclear: "Silence, noise, a question, talking to someone else, asking to repeat, \"haan bolo\", \"haan?\" or \"hello\" as in \"go on, I am listening\", or anything that is not clearly one of the others.",
   });
+  // "No, wrong" once scored 0.89 as a yes. A spoken no always wins, and we ask again.
+  if (r.choice === "yes" && NO_WORD.test(said)) return { answer: "unclear", p: 1 };
   return { answer: r.choice, p: r.p };
 }
 
