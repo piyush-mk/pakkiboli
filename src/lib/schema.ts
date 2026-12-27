@@ -26,6 +26,11 @@ create table if not exists record_key (
   worker_id uuid primary key references worker(id), code_hash text not null unique, created_at timestamptz not null default now());
 create table if not exists session (
   token_hash text primary key, worker_id uuid not null references worker(id), created_at timestamptz not null default now());
+create table if not exists paper (
+  id uuid primary key, worker_id uuid not null references worker(id), job_id uuid not null references job(id), sha256 text not null, mime text not null,
+  bytes bytea not null, reading text not null, state text not null, days text, created_at timestamptz not null default now());
+create index if not exists paper_worker on paper(worker_id, created_at);
+create table if not exists translated (event_id uuid not null references event(id), lang text not null, text text not null, primary key(event_id, lang));
 create table if not exists used (day date not null, what text not null, n int not null, primary key(day, what));
 create or replace function event_is_append_only() returns trigger language plpgsql as $$
   begin raise exception 'ledger events cannot be changed'; end $$;

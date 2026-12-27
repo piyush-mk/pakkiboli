@@ -3,7 +3,8 @@ import { DeadLinkScreen } from "@/components/app/dead-link";
 import { factLine } from "@/components/app/facts";
 import { ClipButton, RecordTools } from "@/components/app/record-tools";
 import { Standing } from "@/components/app/standing";
-import { formatDate } from "@/lib/dates";
+import { formatDate, indiaDate } from "@/lib/dates";
+import { inLanguage } from "@/lib/statements";
 import { db } from "@/lib/db";
 import { money } from "@/lib/format";
 import { COPY } from "@/lib/i18n";
@@ -30,6 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const loc = PHRASES[lang].locale;
   const s = await readShared(d, o, lang);
   const b = s.balance;
+  const told = await Promise.all(s.statements.map(async (x) => ({ s: x, text: await inLanguage(d, x, lang) })));
   return (
     <main lang={lang === "od" ? "or" : lang} className="mx-auto max-w-3xl px-5 py-6 print:max-w-none print:p-0 print:text-[11pt]">
       <RecordTools lang={lang} />
@@ -56,12 +58,31 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <div>
               <p className="text-lg print:text-[11pt]">{factLine(x, c)}</p>
               {x.theirs && <p>{c.theySay}: {factLine(x.theirs, c)}</p>}
+              {x.paper && <p className="text-muted-foreground">{c.fromPaper}</p>}
               <Standing status={x.status} copy={c} className="mt-1" />
             </div>
             {o.withAudio && x.sources.day && <ClipButton url={`/api/shared-clip/${token}/${x.sources.day.clipId}`} start={null} end={null} label={`${c.hearWords}: ${formatDate(x.date, "dayMonth", loc)}`} stopLabel={c.stopSound} />}
           </li>
         ))}
       </ol>
+
+      {told.length > 0 && (
+        <section className="mt-6 border-t-2 border-foreground pt-4">
+          <h2 className="text-2xl">{c.inWords}</h2>
+          <ul className="divide-y">
+            {told.map(({ s: t, text }) => (
+              <li key={t.id} className="grid gap-x-5 gap-y-2 py-4 break-inside-avoid sm:grid-cols-[1fr_auto]">
+                <div className="grid gap-2">
+                  <p className="text-muted-foreground">{formatDate(indiaDate(new Date(t.at)), "full", loc)}</p>
+                  {text && <><p className="text-lg print:text-[11pt]">{text}</p><p className="text-sm text-muted-foreground">{c.byComputer}</p></>}
+                  <p lang={t.lang === "od" ? "or" : t.lang} className={text ? "border-l-4 border-border pl-3" : "text-lg print:text-[11pt]"}>{t.text}</p>
+                </div>
+                {o.withAudio && <ClipButton url={`/api/shared-clip/${token}/${t.source.clipId}`} start={null} end={null} label={c.hearWords} stopLabel={c.stopSound} />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <footer className="mt-6 grid gap-2 border-t pt-4 text-muted-foreground">
         <p>{c.caseNote}</p>

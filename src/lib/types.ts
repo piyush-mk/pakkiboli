@@ -38,6 +38,8 @@ export interface DayRecord {
   paidPaise: number;
   advancePaise: number;
   sources: DraftEntry["sources"];
+  /** Set when the day was read from a photo of the worker's notebook. */
+  paper?: { id: string; sha256: string };
 }
 
 export interface Confirmation {
@@ -72,6 +74,8 @@ export type EventBody =
   | ({ type: "job_created" } & JobTerms)
   | ({ type: "pay_changed" } & Rate)
   | { type: "old_dues"; paise: number }
+  | { type: "statement"; text: string; lang: Lang; source: Source }
+  | { type: "statement_removed"; statementId: string }
   | { type: "contractor_answered"; date: string; dayEventId: string; shareId: string; answer: "agreed" | "disputed"; theirs: DayFacts | null }
   | ({ type: "day_logged"; replaces: string | null; readBack: string; confirmation: Confirmation } & DayRecord);
 

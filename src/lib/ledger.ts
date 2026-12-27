@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Balance, DayFacts, DayRecord, EventBody, JobTerms, LedgerEvent, Rate, Standing } from "./types";
+import type { Balance, DayFacts, DayRecord, EventBody, JobTerms, Lang, LedgerEvent, Rate, Source, Standing } from "./types";
 
 export const GENESIS = "0".repeat(64);
 
@@ -44,14 +44,21 @@ export function currentDays(events: LedgerEvent[]): CurrentDay[] {
   const byDate = new Map<string, CurrentDay>();
   for (const e of events) {
     if (e.body.type !== "day_logged") continue;
-    const { date, day, overtimeHours, paidPaise, advancePaise, sources } = e.body;
+    const { date, day, overtimeHours, paidPaise, advancePaise, sources, paper } = e.body;
     byDate.set(date, {
-      date, day, overtimeHours, paidPaise, advancePaise, sources,
+      date, day, overtimeHours, paidPaise, advancePaise, sources, ...(paper ? { paper } : {}),
       eventId: e.id,
       edits: (byDate.get(date)?.edits ?? -1) + 1,
     });
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export interface Statement { id: string; at: string; text: string; lang: Lang; source: Source }
+/** What the worker said happened, in their own words. Removed ones stay in the ledger but are not shown. */
+export function statements(events: LedgerEvent[]): Statement[] {
+  const gone = new Set(events.flatMap((e) => (e.body.type === "statement_removed" ? [e.body.statementId] : [])));
+  return events.flatMap((e) => (e.body.type === "statement" && !gone.has(e.id) ? [{ id: e.id, at: e.createdAt, text: e.body.text, lang: e.body.lang, source: e.body.source }] : []));
 }
 
 export const sameFacts = (a: DayFacts, b: DayFacts): boolean =>

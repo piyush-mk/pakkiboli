@@ -5,7 +5,7 @@ import { indiaDate } from "./dates";
 import { db, readEvents, type Db } from "./db";
 import { loadDraft, terms, type Draft, type Worker } from "./engine";
 import { HttpError } from "./http-error";
-import { balance, currentDays, verifyChain } from "./ledger";
+import { balance, currentDays, statements, verifyChain } from "./ledger";
 import { quickName, shownNames } from "./names";
 import { SarvamError } from "./sarvam";
 import { daysWithStanding, DeadLink, Outdated, type SharedDay } from "./shares";
@@ -56,7 +56,7 @@ export async function sameSite(): Promise<void> {
 }
 
 export type DayView = SharedDay;
-export interface AppState { today: string; jobId: string; lang: Lang; job: JobTerms; days: DayView[]; balance: Balance; draft: Draft | null; intact: boolean; workerName: string | null; hasKey: boolean; jobs: { id: string; name: string; duePaise: number }[] }
+export interface AppState { today: string; jobId: string; lang: Lang; job: JobTerms; days: DayView[]; balance: Balance; draft: Draft | null; intact: boolean; workerName: string | null; hasKey: boolean; jobs: { id: string; name: string; duePaise: number }[]; statements: { id: string; at: string; text: string; clipId: string }[] }
 
 export async function appState(d: Db, w: Worker): Promise<AppState> {
   const events = await readEvents(d, w.jobId);
@@ -78,6 +78,7 @@ export async function appState(d: Db, w: Worker): Promise<AppState> {
     lang: w.lang,
     job: { contractorName, contractorPhone, site, ratePaise, overtimePaisePerHour, rates, openingPaise },
     jobs,
+    statements: statements(events).map((s) => ({ id: s.id, at: indiaDate(new Date(s.at)), text: s.text, clipId: s.source.clipId })),
     workerName: rows[0]?.name ?? null,
     hasKey: rows[0]?.has_key ?? false,
     days,

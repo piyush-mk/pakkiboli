@@ -47,6 +47,7 @@ export function Contractor({ token, lang: first, initial }: { token: string; lan
     <li key={d.eventId} className="py-5">
       <p className="text-xl font-bold">{formatDate(d.date, "full", PHRASES[lang].locale)}</p>
       <p className="mt-0.5 text-lg">{factLine(d, c)}</p>
+      {d.paper && <p className="text-muted-foreground">{c.fromPaper}</p>}
       {d.status === "agreed" && <p className="mt-1.5 font-semibold text-primary">{c.cAgreed}</p>}
       {d.status === "disputed" && d.theirs && <p className="mt-1.5 font-semibold text-brick">{c.cDisputed}: {factLine(d.theirs, c)}</p>}
       {editing === d.eventId ? (

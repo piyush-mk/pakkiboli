@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, IndianRupee, KeyRound, ReceiptText, Send, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Camera, FileText, IndianRupee, MessageSquareText, KeyRound, ReceiptText, Send, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,8 @@ import type { AppState } from "@/lib/server";
 import type { Lang } from "@/lib/types";
 import { DaySheet } from "./day-sheet";
 import { ContractorMenu } from "./contractor-menu";
+import { PaperSheet } from "./paper-sheet";
+import { StatementSheet } from "./statement-sheet";
 import { PaySheet } from "./pay-sheet";
 import { KeySheet } from "./key-sheet";
 import { MoneySheet } from "./money-sheet";
@@ -24,6 +26,8 @@ export function Home({ state, setState, onAdd }: { state: AppState; setState: (s
   const talk = useTalk(useCallback((s: AppState) => setState(s), [setState]));
   const [open, setOpen] = useState<string | null>(null);
   const [sharing, setSharing] = useState<"contractor" | "case" | null>(null);
+  const [paper, setPaper] = useState(false);
+  const [telling, setTelling] = useState(false);
   const [pay, setPay] = useState(false);
   const [keyOpen, setKeyOpen] = useState(false);
   const [account, setAccount] = useState(false);
@@ -95,6 +99,7 @@ export function Home({ state, setState, onAdd }: { state: AppState; setState: (s
           {b.unpricedOvertimeHours > 0 && <p className="mt-2 text-muted-foreground">{c.noOvertimeRate}</p>}
           {state.days.length > 0 && <Button variant="outline" className="mt-5 h-14 w-full justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setAccount(true)}><ReceiptText className="size-5" />{c.fullAccount}</Button>}
           <Button variant="outline" className={`${state.days.length ? "mt-2" : "mt-5"} h-14 w-full justify-start gap-3 bg-card px-4 text-lg font-semibold`} onClick={() => setPay(true)}><IndianRupee className="size-5" />{c.payAndOld}</Button>
+          <Button variant="outline" className="mt-2 h-auto min-h-14 w-full justify-start gap-3 bg-card px-4 py-2 text-left text-lg font-semibold whitespace-normal" onClick={() => setPaper(true)}><Camera className="size-5" />{c.addPaper}</Button>
         </section>
 
         <Muster state={state} copy={c} onOpen={setOpen} />
@@ -103,6 +108,7 @@ export function Home({ state, setState, onAdd }: { state: AppState; setState: (s
           <div className="mt-6 grid gap-2">
             <Button variant="outline" className="h-14 justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setSharing("contractor")}><Send className="size-5" />{c.askContractor}</Button>
             <Button variant="outline" className="h-14 justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setSharing("case")}><FileText className="size-5" />{c.caseFile}</Button>
+            <Button variant="outline" className="h-auto min-h-14 justify-start gap-3 bg-card px-4 py-2 text-left text-lg font-semibold whitespace-normal" onClick={() => setTelling(true)}><MessageSquareText className="size-5" />{c.sayWhat}</Button>
             <Button variant={state.hasKey ? "ghost" : "outline"} className={`h-14 justify-start gap-3 px-4 text-lg font-semibold ${state.hasKey ? "" : "border-2 border-haldi bg-card"}`} onClick={() => setKeyOpen(true)}><KeyRound className="size-5" />{c.keepSafe}</Button>
           </div>
         )}
@@ -112,6 +118,8 @@ export function Home({ state, setState, onAdd }: { state: AppState; setState: (s
         </p>
       </main>
 
+      <PaperSheet open={paper} state={state} copy={c} onClose={() => setPaper(false)} onState={setState} />
+      <StatementSheet open={telling} state={state} copy={c} onClose={() => setTelling(false)} onState={setState} />
       <PaySheet open={pay} state={state} copy={c} onClose={() => setPay(false)} onState={setState} />
       <KeySheet open={keyOpen} state={state} copy={c} onClose={() => setKeyOpen(false)} onState={setState} />
       <MoneySheet open={account} state={state} copy={c} onClose={() => setAccount(false)} onDay={(d) => { setAccount(false); setOpen(d); }} />
