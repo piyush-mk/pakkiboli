@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, FileText, IndianRupee, MessageSquareText, KeyRound, ReceiptText, Send, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Camera, FileText, IndianRupee, MessageSquareText, Trash2, KeyRound, ReceiptText, Send, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,8 @@ import type { AppState } from "@/lib/server";
 import type { Lang } from "@/lib/types";
 import { DaySheet } from "./day-sheet";
 import { ContractorMenu } from "./contractor-menu";
+import { EraseSheet } from "./erase-sheet";
+import { ReminderButton } from "./reminder-button";
 import { PaperSheet } from "./paper-sheet";
 import { StatementSheet } from "./statement-sheet";
 import { PaySheet } from "./pay-sheet";
@@ -26,6 +28,7 @@ export function Home({ state, setState, onAdd }: { state: AppState; setState: (s
   const talk = useTalk(useCallback((s: AppState) => setState(s), [setState]));
   const [open, setOpen] = useState<string | null>(null);
   const [sharing, setSharing] = useState<"contractor" | "case" | null>(null);
+  const [erasing, setErasing] = useState(false);
   const [paper, setPaper] = useState(false);
   const [telling, setTelling] = useState(false);
   const [pay, setPay] = useState(false);
@@ -113,13 +116,16 @@ export function Home({ state, setState, onAdd }: { state: AppState; setState: (s
           )}
           <Tool icon={<IndianRupee />} label={c.payAndOld} onClick={() => setPay(true)} />
           <Tool icon={<Camera />} label={c.addPaper} onClick={() => setPaper(true)} />
+            <ReminderButton copy={c} today={state.today} />
         </div>
         <p className={`mt-6 flex items-center gap-2 ${state.intact ? "text-muted-foreground" : "font-semibold text-brick"}`}>
           {state.intact ? <ShieldCheck className="size-5 shrink-0" /> : <ShieldAlert className="size-5 shrink-0" />}
           {state.intact ? c.recordOk : c.recordBad}
         </p>
+        <Button variant="ghost" className="mt-4 -ml-3 h-auto min-h-12 justify-start gap-2 px-3 text-base whitespace-normal text-brick" onClick={() => setErasing(true)}><Trash2 className="size-4" />{c.deleteMine}</Button>
       </main>
 
+      <EraseSheet open={erasing} copy={c} onClose={() => setErasing(false)} />
       <PaperSheet open={paper} state={state} copy={c} onClose={() => setPaper(false)} onState={setState} />
       <StatementSheet open={telling} state={state} copy={c} onClose={() => setTelling(false)} onState={setState} />
       <PaySheet open={pay} state={state} copy={c} onClose={() => setPay(false)} onState={setState} />

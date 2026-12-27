@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { Check, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { quickName } from "@/lib/names";
 import { PHRASES } from "@/lib/phrases";
 import type { ContractorView } from "@/lib/shares";
 import type { DayFacts, DayType, Lang } from "@/lib/types";
+import { rememberWorker } from "./crew";
 import { factLine } from "./facts";
 import { Settings } from "./settings";
 
@@ -24,6 +25,8 @@ export function Contractor({ token, lang: first, initial }: { token: string; lan
   const [error, setError] = useState<string | null>(null);
   const c = COPY[lang];
   useEffect(() => { document.documentElement.lang = lang === "od" ? "or" : lang; }, [lang]);
+  // Kept on this phone so the contractor can find every worker who sent a link.
+  useEffect(() => { rememberWorker(token, initial.workerName ?? ""); }, [token, initial.workerName]);
   const waiting = view.days.filter((d) => d.status === "waiting");
   const done = view.days.filter((d) => d.status !== "waiting").reverse();
 
@@ -72,6 +75,7 @@ export function Contractor({ token, lang: first, initial }: { token: string; lan
       {error && <p role="alert" className="mt-4 font-semibold text-brick">{error}</p>}
       {waiting.length > 1 && !editing && <Button disabled={busy} className="mt-5 h-14 w-full text-lg font-semibold" onClick={() => void answer(waiting.map((d) => ({ dayEventId: d.eventId, theirs: null })))}>{c.cAll} ({waiting.length})</Button>}
       <ul className="mt-2 divide-y">{waiting.map(row)}{done.map(row)}</ul>
+      <Button asChild variant="outline" className="mt-6 h-auto min-h-13 w-full bg-card py-2 text-lg font-semibold whitespace-normal"><a href={`/crew?l=${lang}`}><Users className="size-5" />{c.myCrew}</a></Button>
     </main>
   );
 }

@@ -32,8 +32,12 @@ create table if not exists paper (
 create index if not exists paper_worker on paper(worker_id, created_at);
 create table if not exists translated (event_id uuid not null references event(id), lang text not null, text text not null, primary key(event_id, lang));
 create table if not exists used (day date not null, what text not null, n int not null, primary key(day, what));
+-- Events can never be changed. They can be removed only while a worker is deleting their whole record (see erase.ts).
 create or replace function event_is_append_only() returns trigger language plpgsql as $$
-  begin raise exception 'ledger events cannot be changed'; end $$;
+  begin
+    if tg_op = 'DELETE' and current_setting('pakkiboli.erasing', true) = 'on' then return old; end if;
+    raise exception 'ledger events cannot be changed';
+  end $$;
 create or replace trigger event_no_change before update or delete on event
   for each row execute function event_is_append_only();
 `;
