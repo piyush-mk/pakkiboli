@@ -12,10 +12,11 @@ import { useWide } from "./use-wide";
 /** What is still owed and for which days, then each week's work and pay. */
 export function MoneySheet({ open, state, copy: c, onClose, onDay }: { open: boolean; state: AppState; copy: Copy; onClose: () => void; onDay: (date: string) => void }) {
   const wide = useWide();
-  const locale = PHRASES[state.lang].locale;
-  const unpaid = unpaidDays(state.days);
-  const last = lastPayment(state.days);
   const b = state.balance;
+  const locale = PHRASES[state.lang].locale;
+  const { oldPaise, days: unpaid } = unpaidDays(state.days, b.openingPaise);
+  const nothing = !unpaid.length && !oldPaise;
+  const last = lastPayment(state.days);
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
       <SheetContent side={wide ? "right" : "bottom"} className={`gap-0 overflow-y-auto px-5 pb-8 text-base ${wide ? "w-full sm:max-w-md" : "max-h-[88dvh] rounded-t-2xl"}`}>
@@ -28,9 +29,10 @@ export function MoneySheet({ open, state, copy: c, onClose, onDay }: { open: boo
         </SheetHeader>
 
         <section className="mt-5">
-          <h3 className="text-xl">{unpaid.length ? c.unpaidDays : c.allPaid}</h3>
-          {unpaid.length > 0 && (
+          <h3 className="text-xl">{nothing ? c.allPaid : c.unpaidDays}</h3>
+          {!nothing && (
             <ul className="mt-2 divide-y">
+              {oldPaise > 0 && <li className="flex min-h-14 items-center justify-between gap-4 py-2.5 text-lg"><span>{c.oldMoney}</span><span className="font-semibold tabular-nums">{money(oldPaise)} {c.left}</span></li>}
               {unpaid.map((u) => (
                 <li key={u.date}>
                   <button type="button" className="grid min-h-14 w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 py-2.5 text-left text-lg" onClick={() => onDay(u.date)}>
@@ -42,7 +44,7 @@ export function MoneySheet({ open, state, copy: c, onClose, onDay }: { open: boo
               ))}
             </ul>
           )}
-          {unpaid.length > 0 && last && <p className="mt-2 text-muted-foreground">{c.oldestFirst}</p>}
+          {!nothing && last && <p className="mt-2 text-muted-foreground">{c.oldestFirst}</p>}
         </section>
 
         <section className="mt-7">

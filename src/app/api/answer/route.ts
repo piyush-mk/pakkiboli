@@ -5,7 +5,7 @@ import { answerDay, forContractor, openShare, readShared } from "@/lib/shares";
 import { LANGS } from "@/lib/types";
 
 const Facts = z.object({
-  day: z.enum(["full", "half", "none"]),
+  day: z.enum(["full", "half", "none", "unsaid"]),
   overtimeHours: z.number().min(0).max(12).multipleOf(0.5),
   paidPaise: z.number().int().min(0).max(10_000_000),
   advancePaise: z.number().int().min(0).max(10_000_000),

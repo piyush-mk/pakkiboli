@@ -68,6 +68,11 @@ const VOICE: Record<Lang, string> = {
   bn: "roopa_bn_conversational",
   te: "pooja_te_conversation",
   mr: "ishita_mr_conversational",
+  ta: "thenmozhi_ta_customer",
+  kn: "spoorthi_kn_customer",
+  ml: "anagha_ml_companion",
+  gu: "pooja_gu_conversational",
+  pa: "anand_pa_conversation",
   en: "simran_en_customer",
 };
 

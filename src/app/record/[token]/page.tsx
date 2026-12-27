@@ -38,13 +38,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-lg">
         <Row k={c.workerIs} v={quickName(s.workerName ?? "", lang)} />
         <Row k={c.contractorIs} v={[s.job.contractorName, s.job.contractorPhone, s.job.site].filter(Boolean).join(", ")} />
-        <Row k={c.perDay} v={money(s.job.ratePaise)} />
+        <Row k={c.perDay} v={(s.job.rates ?? []).map((r, i) => `${money(r.ratePaise)}${i ? ` (${formatDate(r.from, "dayMonth", loc)} ${c.sinceDay})` : ""}`).join(", ") || money(s.job.ratePaise)} />
         <Row k={c.madeOn} v={`${formatDate(s.today, "dayMonth", loc)} ${s.today.slice(0, 4)}`} />
       </dl>
 
       <section className="mt-7 border-y-2 border-foreground py-4">
         <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-5xl font-bold tabular-nums">{money(Math.abs(b.duePaise))}</span><span className="text-xl font-semibold">{b.duePaise > 0 ? c.due : b.duePaise < 0 ? c.extra : c.nothingDue}</span></p>
         <p className="mt-2 text-lg">{c.worked} {b.daysWorked}. {c.earned} {money(b.earnedPaise)}. {c.wages} {money(b.paidPaise)}. {c.advance} {money(b.advancePaise)}.</p>
+        {b.openingPaise !== 0 && <p className="mt-1 text-lg">{b.openingPaise > 0 ? c.oldMoney : c.oldTook}: {money(Math.abs(b.openingPaise))}. <span className="text-muted-foreground">{c.oldNote}</span></p>}
         {b.unpricedOvertimeHours > 0 && <p className="mt-1">{c.noOvertimeRate}</p>}
       </section>
 

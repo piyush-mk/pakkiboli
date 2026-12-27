@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { PHRASES, readBack, sayBalance } from "@/lib/phrases";
+import { PHRASES, readBack, sayBalance, sayUnpaid } from "@/lib/phrases";
 import { LANGS } from "@/lib/types";
 import { dateFor, fixKind, fixOvertime, fixRupees, fixWeekday, leftOut, locate, numbersIn, resolve, toDraft } from "@/lib/understand";
 import { hasSpeech, wavDurationMs } from "@/lib/wav";
@@ -66,8 +66,15 @@ describe("spoken text", () => {
     for (const x of ["2", "250", "500", PHRASES[l].day.half, PHRASES[l].changes, PHRASES[l].isRight]) expect(s).toContain(x);
     expect(s).not.toMatch(/undefined|null|NaN/);
   });
+  test.each(LANGS)("%s names unpaid days, cuts long lists short, and never says a blank", (l) => {
+    const day = (n: number) => ({ date: `2026-12-${n}`, earnedPaise: 60_000, leftPaise: n * 100 });
+    const s = sayUnpaid({ oldPaise: 77_700, days: [10, 11, 12, 24, 25, 26].map(day) }, "2026-12-26", l);
+    for (const x of ["777", "10", "24"]) expect(s).toContain(x);
+    expect(s).not.toMatch(/undefined|null|NaN|\$\{/);
+    expect(sayUnpaid({ oldPaise: 0, days: [] }, "2026-12-26", l)).toBe(PHRASES[l].allPaid);
+  });
   test("owed and overpaid sound different", () => {
-    const b = { daysWorked: 1.5, earnedPaise: 90_000, paidPaise: 0, advancePaise: 100_000, unpricedOvertimeHours: 0 };
+    const b = { openingPaise: 0, daysWorked: 1.5, earnedPaise: 90_000, paidPaise: 0, advancePaise: 100_000, unpricedOvertimeHours: 0 };
     expect(sayBalance({ ...b, duePaise: -10_000 }, "en")).toContain("100 rupees extra");
   });
 });
@@ -109,7 +116,18 @@ describe("replies that leave something out", () => {
   });
 });
 
+describe("questions about money", () => {
+  const ask = (intent: "balance" | "unpaid", text: string) => fixRupees({ meaning: "x", intent, days: [], amounts: [] }, text, null).intent;
+  test.each(["किस किस दिन का पैसा बाकी है?", "कौन से दिन का बाकी है", "କେଉଁ ଦିନର ପଇସା ବାକି ଅଛି?", "কোন দিনের টাকা বাকি আছে?", "ఏ రోజు డబ్బులు బాకీ ఉన్నాయి?", "कोणत्या दिवसाचे पैसे बाकी आहेत?", "எந்த நாளுக்குப் பணம் பாக்கி இருக்கிறது?", "ಯಾವ ದಿನದ ಹಣ ಬಾಕಿ ಇದೆ?", "ഏത് ദിവസത്തെ പണമാണ് ബാക്കി?", "કયા દિવસના પૈસા બાકી છે?", "ਕਿਹੜੇ ਦਿਨ ਦੇ ਪੈਸੇ ਬਾਕੀ ਹਨ?", "which days are unpaid?"])("%s lists the days", (q) => expect(ask("balance", q)).toBe("unpaid"));
+  test.each(["ମୋର କେତେ ଟଙ୍କା ବାକି ଅଛି?", "मेरा कितना बाकी है", "how much is due"])("%s gives the total", (q) => expect(ask("unpaid", q)).toBe("balance"));
+  test("how many days worked stays a total", () => expect(ask("balance", "कितने दिन काम किया")).toBe("balance"));
+});
+
 describe("putting money in the right place", () => {
+  test("working a full day is not being paid for it", () => {
+    const raw = { meaning: "worked", intent: "log" as const, days: [{ when: "today" as const, words: "ପୁରା ଦିନ କାମ କଲି", work: "full" as const, overtime_hours: 0, overtime_words: "" }], amounts: [{ when: "today" as const, words: "", rupees: 0, what_happened: "got_as_wages" as const, size: "full_day_pay" as const, adds: "not_said" as const }] };
+    expect(resolve(fixRupees(raw, "ହଁ, ପୁରା ଦିନ କାମ କଲି।", null), "2026-12-25").entries).toMatchObject([{ day: "full", money: [] }]);
+  });
   const got = (words: string, rupees: number) => ({ meaning: "x", intent: "log" as const, days: [], amounts: [{ when: "today" as const, words, rupees, what_happened: "got_as_wages" as const, size: "amount_not_said" as const, adds: "not_said" as const }] });
   test("reads digits in any script", () => {
     expect(numbersIn("₹1,200 और ५००, ୩୦୦")).toEqual([1200, 500, 300]);

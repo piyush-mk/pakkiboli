@@ -2,6 +2,7 @@ import { z } from "zod";
 import { addDays, loggableDates, weekday } from "./dates";
 import { chatJson, choose, type Transcript } from "./sarvam";
 import type { DraftEntry, PayShare, Source } from "./types";
+import { ADVANCE_WORD, DAY_WORD, HOURS, MONEY_WORD, NOT, NUMBER_WORD, OVERTIME_WORD, RUPEE_WORD, WEEKDAY_WORDS, WHICH_DAY } from "./words";
 
 const WHEN = ["today", "yesterday", "day_before_yesterday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 const DAY = ["full", "half", "none", "not_said"] as const;
@@ -13,14 +14,14 @@ const ADDS = ["not_said", "more_on_top", "total_or_instead"] as const;
 
 const Reply = z.object({
   meaning: z.string(),
-  intent: z.enum(["log", "balance", "other"]),
+  intent: z.enum(["log", "balance", "unpaid", "other"]),
   days: z.array(z.object({ when: z.enum(WHEN), words: z.string(), work: z.enum(DAY), overtime_hours: z.number(), overtime_words: z.string() })),
   amounts: z.array(z.object({ when: z.enum(WHEN), words: z.string(), rupees: z.number(), what_happened: z.enum(FATE), size: z.enum(SIZE).default("rupees_said"), adds: z.enum(ADDS).default("not_said") })),
 });
 type Raw = z.infer<typeof Reply>;
 
 export interface Understood {
-  intent: "log" | "balance" | "other";
+  intent: "log" | "balance" | "unpaid" | "other";
   entries: {
     date: string;
     day: (typeof DAY)[number];
@@ -35,12 +36,12 @@ const str = { type: "string" };
 const obj = (properties: Record<string, object>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const SCHEMA = obj({
   meaning: str,
-  intent: { type: "string", enum: ["log", "balance", "other"] },
+  intent: { type: "string", enum: ["log", "balance", "unpaid", "other"] },
   days: { type: "array", items: obj({ when: { type: "string", enum: WHEN }, words: str, work: { type: "string", enum: DAY }, overtime_hours: { type: "number" }, overtime_words: str }) },
   amounts: { type: "array", items: obj({ when: { type: "string", enum: WHEN }, words: str, rupees: { type: "number" }, what_happened: { type: "string", enum: FATE }, size: { type: "string", enum: SIZE }, adds: { type: "string", enum: ADDS } }) },
 });
 
-const SYSTEM = `You help daily-wage workers in India keep a record of days worked and money received. They speak Hindi, Odia, Bengali, Telugu, Marathi or English, often mixed, with fillers, half sentences and corrections. The text comes from speech recognition and may have small mistakes.
+const SYSTEM = `You help daily-wage workers in India keep a record of days worked and money received. They speak Hindi, Odia, Bengali, Telugu, Marathi, Tamil, Kannada, Malayalam, Gujarati, Punjabi or English, often mixed, with fillers, half sentences and corrections. The text comes from speech recognition and may have small mistakes.
 
 Fill the JSON in this order.
 
@@ -50,10 +51,11 @@ intent:
 - "log": anything about working, not working, being sick or on leave, or money. "Didn't go today" is "log".
 - Saying that old dues were paid or cleared is "log", not "balance".
 - "balance": they ask a question: how much is due, how many days they worked, or for their account.
+- "unpaid": they ask WHICH days are not paid yet ("kaun se din ka paisa baaki hai", "କେଉଁ ଦିନର ପଇସା ବାକି ଅଛି").
 - "other": greetings, talking to someone else, background talk, nothing about work or money.
 
 days: only days the worker talks about, one item each. Never add a day they did not talk about.
-- when: "today" unless they name another day, or default_when says otherwise. Hindi and Marathi "kal/kaal", Odia "kali/gatakali", Bengali "kal/gotokal", Telugu "ninna" mean "yesterday" when the work is already done. "Kal dega", "କାଲି ଦେବି" is a promise for tomorrow and does NOT make the day yesterday.
+- when: "today" unless they name another day, or default_when says otherwise. Hindi and Marathi "kal/kaal", Odia "kali/gatakali", Bengali "kal/gotokal", Telugu "ninna", Tamil "நேற்று", Kannada "ನಿನ್ನೆ", Malayalam "ഇന്നലെ", Gujarati "ગઈકાલે", Punjabi "ਕੱਲ੍ਹ" mean "yesterday" when the work is already done. "parso", "ପଅରଦିନ/ପରଦିନ", "পরশু", "మొన్న", "परवा", "முந்தாநாள்", "ಮೊನ್ನೆ", "മിനിഞ്ഞാന്ന്", "પરમદિવસે", "ਪਰਸੋਂ" mean "day_before_yesterday". "Kal dega", "କାଲି ଦେବି" is a promise for tomorrow and does NOT make the day yesterday.
 - work: "full" = they worked and did not say it was cut short. "half" = half day, only till noon, only morning or only afternoon, or sent home early. "none" = did not go, sick, holiday, or went and got no work. "not_said" = they only talked about money and said nothing about working.
 - overtime_hours: extra hours beyond the normal day, else 0.
 - words: the exact words, copied from the text, that say whether or how much they worked, such as "aadha din kaam hua". Not just the name of the day.
@@ -61,7 +63,7 @@ days: only days the worker talks about, one item each. Never add a day they did 
 
 amounts: every rupee amount or payment mentioned, one item each, then say what happened to it. A payment without a number, such as "half my pay", "full payment", "everything cleared" or "gave some money", is also an item, with rupees 0. If a number was said, always put it in rupees.
 - got_as_wages: the worker received it as pay. Use this whenever they got money and did not use a word for advance.
-- got_as_advance: the worker received it as advance, peshgi, uchal, kharchi, udhaar, ଆଡଭାନ୍ସ, ଅଗ୍ରୀମ.
+- got_as_advance: the worker received it as advance, peshgi, uchal, kharchi, udhaar, ଆଡଭାନ୍ସ, ଅଗ୍ରୀମ, முன்பணம், ಮುಂಗಡ, മുൻകൂർ, ઉપાડ, ਪੇਸ਼ਗੀ.
 - got_but_kind_not_clear: received, and the worker was asked wages or advance but still did not say. If they simply say they got money, use got_as_wages.
 - promised_or_still_due: someone said they will pay it later, or it is unpaid.
 - refused_or_denied: the worker says they did not get it.
@@ -105,17 +107,6 @@ function whenFor(date: string, today: string): (typeof WHEN)[number] {
   return ago === 0 ? "today" : ago === 1 ? "yesterday" : ago === 2 ? "day_before_yesterday" : (REAL_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()] as (typeof WHEN)[number]);
 }
 
-/** Weekday names as speech recognition writes them. The model sometimes picks the wrong date for these. */
-const WEEKDAY_WORDS: [RegExp, (typeof WHEN)[number]][] = [
-  [/सोमवार|ସୋମବାର|সোমবার|సోమవారం|\bmonday\b/iu, "monday"],
-  [/मंगलवार|मंगळवार|ମଙ୍ଗଳବାର|মঙ্গলবার|మంగళవారం|\btuesday\b/iu, "tuesday"],
-  [/बुधवार|ବୁଧବାର|বুধবার|బుధవారం|\bwednesday\b/iu, "wednesday"],
-  [/गुरुवार|गुरूवार|बृहस्पतिवार|ଗୁରୁବାର|বৃহস্পতিবার|గురువారం|\bthursday\b/iu, "thursday"],
-  [/शुक्रवार|ଶୁକ୍ରବାର|শুক্রবার|శుక్రవారం|\bfriday\b/iu, "friday"],
-  [/शनिवार|ଶନିବାର|শনিবার|శనివారం|\bsaturday\b/iu, "saturday"],
-  [/रविवार|इतवार|ରବିବାର|রবিবার|ఆదివారం|\bsunday\b/iu, "sunday"],
-];
-
 /** If exactly one weekday was spoken and only one day is being described, trust the word over the model. */
 export function fixWeekday(raw: Raw, text: string): Raw {
   const spoken = WEEKDAY_WORDS.filter(([re]) => re.test(text)).map(([, d]) => d);
@@ -126,8 +117,6 @@ export function fixWeekday(raw: Raw, text: string): Raw {
   return { ...raw, days: raw.days.map((d) => ({ ...d, when })), amounts: raw.amounts.map((a) => ({ ...a, when })) };
 }
 
-const OVERTIME_WORD = /ओवर\s?टाइम|ओव्हर\s?टाइम|ओटी|ଓଭର\s?ଟାଇମ|ওভার\s?টাইম|ఓవర్\u200c?\s?టైమ్|over\s?time|\bot\b/iu;
-const HOURS = /(\d+(?:\.\d+)?)\s*(?:घंट|घण्ट|तास|ଘଣ୍ଟା|ঘণ্টা|ఘంట|గంట|hours?|hrs?|ghant)/iu;
 
 /** The model sometimes hears overtime but leaves the hours at 0. If the hours were spoken, use them. */
 export function fixOvertime(raw: Raw, text: string): Raw {
@@ -139,7 +128,6 @@ export function fixOvertime(raw: Raw, text: string): Raw {
 
 const SHARE: Partial<Record<(typeof SIZE)[number], PayShare>> = { full_day_pay: "day_pay", half_day_pay: "half_day_pay", everything_due: "all_due", half_of_everything_due: "half_due", amount_not_said: "not_said" };
 const TOPS_UP = { more_on_top: "more", total_or_instead: "total" } as const;
-const ADVANCE_WORD = /एडवांस|अडवांस|ॲडव्हान्स|पेशगी|उचल|ଆଡଭାନ୍ସ|ଅଗ୍ରୀମ|অ্যাডভান্স|অগ্রিম|అడ్వాన్స్|\badvance\b/iu;
 
 /** "That was an advance" about money already in the note: the model may drop the amount instead of moving it. */
 export function fixKind(raw: Raw, text: string, draft: DraftEntry[] | null, today: string): Raw {
@@ -177,7 +165,7 @@ export function resolve(raw: Raw, today: string, draft: DraftEntry[] | null = nu
   // Facts from earlier in the conversation stay unless this reply replaced or denied them.
   for (const old of draft ?? []) {
     const e = at(old.date);
-    if (e.day === "not_said" && old.day) e.day = old.day;
+    if (e.day === "not_said" && old.day && old.day !== "unsaid") e.day = old.day;
     if (!e.overtime_hours && old.overtimeHours && e.day !== "none" && !raw.days.some((d) => dateFor(d.when, today) === old.date && d.words)) e.overtime_hours = old.overtimeHours;
     const said = raw.amounts.filter((a) => dateFor(a.when, today) === old.date);
     const denied = said.some((a) => a.what_happened === "refused_or_denied" || a.what_happened === "corrected_away");
@@ -198,7 +186,7 @@ export function resolve(raw: Raw, today: string, draft: DraftEntry[] | null = nu
 }
 
 const forModel = (draft: DraftEntry[], today: string) => ({
-  days: draft.map((e) => ({ when: whenFor(e.date, today), work: e.day ?? "not_said", overtime_hours: e.overtimeHours ?? 0 })),
+  days: draft.map((e) => ({ when: whenFor(e.date, today), work: e.day === "unsaid" || !e.day ? "not_said" : e.day, overtime_hours: e.overtimeHours ?? 0 })),
   amounts: draft.flatMap((e) => {
     const when = whenFor(e.date, today);
     return [
@@ -210,12 +198,9 @@ const forModel = (draft: DraftEntry[], today: string) => ({
   }),
 });
 
-const NUMBER_WORD = /\p{Nd}|सौ|हज़ार|हजार|शे(?=\s|$)|ଶହ|ହଜାର|শো|হাজার|వంద|వేల|వెయ్యి|\b(?:hundred|thousand|sau|hazaa?r)\b/iu;
-const RUPEE_WORD = /रुप|ଟଙ୍କା|টাকা|రూపా|\brs\b|rupee|rupay|₹/iu;
 /** A number was spoken for this payment, but the model didn't give it. */
 const lostNumber = (a: Raw["amounts"][number]) => !(a.rupees > 0) && a.what_happened.startsWith("got_") && NUMBER_WORD.test(a.words);
 
-const NOT = /नहीं|नही|नाही|ନାହିଁ|ନାହି|ନାଇଁ|ଦେଲାନି|ମିଳିଲାନି|পাইনি|দেয়নি|দেয়নি|দেননি|হয়নি|হয়নি|లేదు|\bnah?i\b|\bnahin\b|\bnot\b|n't\b|\bno\b|\bnothing\b/iu;
 
 /** Every plain number in some words, whatever script its digits are in. */
 export function numbersIn(words: string): number[] {
@@ -232,9 +217,13 @@ export function fixRupees(raw: Raw, text: string, draft: DraftEntry[] | null): R
   const anyNumber = NUMBER_WORD.test(text) || RUPEE_WORD.test(text);
   // With one payment and one amount in the whole sentence, they belong together. Hours and small counts are not money.
   const inText = raw.amounts.length === 1 ? numbersIn(text.replace(new RegExp(HOURS, "giu"), " ")).filter((n) => n >= 20) : [];
+  // "Which days" needs a word for day. Without one, they want the total.
+  const intent = raw.intent === "unpaid" && !DAY_WORD.test(text) ? ("balance" as const) : raw.intent === "balance" && WHICH_DAY.test(text) ? ("unpaid" as const) : raw.intent;
   return {
     ...raw,
-    amounts: raw.amounts.map((a) => {
+    intent,
+    // "Worked the full day" is sometimes heard as "got the full pay". Payment needs a word for payment.
+    amounts: raw.amounts.filter((a) => a.rupees > 0 || MONEY_WORD.test(text)).map((a) => {
       const inWords = numbersIn(a.words);
       const said = inWords.length ? inWords : inText;
       // "Didn't get paid" must never turn into a share of the pay.
@@ -350,7 +339,7 @@ export type Answer = "yes" | "no" | "change" | "unclear";
 /** Is the worker agreeing to exactly what was read out? */
 export async function readAnswer(asked: string, said: string): Promise<{ answer: Answer; p: number }> {
   const r = await choose<Answer>({ read_out_to_worker: asked, worker_replied: said }, "A daily-wage worker heard a note about their work and pay and was asked if it is right. What does their reply mean?", {
-    yes: "They agree the whole note is right, such as haan, sahi hai, theek hai, likh do, ହଁ, ଠିକ୍ ଅଛି, হ্যাঁ, అవును, हो, बरोबर. Nothing needs changing.",
+    yes: "They agree the whole note is right, such as haan, sahi hai, theek hai, likh do, ହଁ, ଠିକ୍ ଅଛି, হ্যাঁ, అవును, हो, बरोबर, ஆமா, சரி, ಹೌದು, ಸರಿ, അതെ, ശരി, હા, બરાબર, ਹਾਂ, ਠੀਕ ਹੈ. Nothing needs changing.",
     no: "They say it is wrong or should not be written, without saying what the right details are.",
     change: "They give a different or extra day, amount, hours or type of payment, even if they also say yes.",
     unclear: "Silence, noise, a question, talking to someone else, asking to repeat, \"haan bolo\", \"haan?\" or \"hello\" as in \"go on, I am listening\", or anything that is not clearly one of the others.",
@@ -363,8 +352,8 @@ export type TopUp = "more" | "total" | "unclear";
 /** Money was already written for the day. Is the new amount on top of it, or the whole amount? */
 export async function readTopUp(asked: string, said: string): Promise<{ answer: TopUp; p: number }> {
   const r = await choose<TopUp>({ we_asked: asked, worker_replied: said }, "A daily-wage worker already had some money written for this day and has now named another amount. We asked if the new amount came in addition, or is the total for the day. What does their reply mean?", {
-    more: "The new amount came in addition to the money already written: more, extra, separate, again, both, aur mila, alag se, uske alawa, ଆଉ, ଅଲଗା, ତା ଛଡ଼ା, আরও, ఇంకా, అదనంగా, आणखी, वेगळे.",
-    total: "The new amount is the whole amount for the day, or the earlier one was wrong: total, only this, kul, itna hi, ମୋଟ, ଏତିକି, মোট, మొత్తం, एकूण, एवढेच.",
+    more: "The new amount came in addition to the money already written: more, extra, separate, again, both, aur mila, alag se, uske alawa, ଆଉ, ଅଲଗା, ତା ଛଡ଼ା, আরও, ఇంకా, అదనంగా, आणखी, वेगळे, கூடுதலா, மேலும், ಇನ್ನೂ, ಹೆಚ್ಚು, കൂടുതൽ, വേറെ, વધારાના, બીજા, ਹੋਰ, ਵੱਖਰੇ.",
+    total: "The new amount is the whole amount for the day, or the earlier one was wrong: total, only this, kul, itna hi, ମୋଟ, ଏତିକି, মোট, మొత్తం, एकूण, एवढेच, மொத்தம், ಒಟ್ಟು, ആകെ, કુલ, ਕੁੱਲ.",
     unclear: "Silence, noise, a plain yes or no that doesn't say which, a question, or anything else.",
   });
   return { answer: r.choice, p: r.p };

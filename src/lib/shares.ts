@@ -48,7 +48,7 @@ export async function readShared(q: Queryable, o: Opened, lang: Lang): Promise<S
   const days = daysWithStanding(events, job);
   return {
     workerName: o.workerName, days, balance: balance(days, job), intact: verifyChain(events).ok, lastHash: events.at(-1)!.hash, today: indiaDate(),
-    job: { contractorPhone: job.contractorPhone, ratePaise: job.ratePaise, overtimePaisePerHour: job.overtimePaisePerHour, ...(await shownNames(q, o.jobId, lang, job)) },
+    job: { contractorPhone: job.contractorPhone, ratePaise: job.ratePaise, overtimePaisePerHour: job.overtimePaisePerHour, rates: job.rates, openingPaise: job.openingPaise, ...(await shownNames(q, o.jobId, lang, job)) },
   };
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookUser, KeyRound, Pencil } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookUser, KeyRound, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ const STEPS: Step[] = ["who", "pay", "extra", "agree"];
 interface Answers { name: string; phone: string | null; rate: number | null; extra: number | null }
 
 /** Setup as a short chat: one question at a time, with each answer still there to change. */
-export function Setup({ lang, copy: c, onBack, onHave, onDone }: { lang: Lang; copy: Copy; onBack: () => void; onHave: () => void; onDone: (s: AppState) => void }) {
+export function Setup({ lang, copy: c, onBack, onHave, onDone, add = false }: { lang: Lang; copy: Copy; add?: boolean; onBack: () => void; onHave?: () => void; onDone: (s: AppState) => void }) {
   const [a, setA] = useState<Answers>({ name: "", phone: null, rate: null, extra: null });
   const [step, setStep] = useState<Step>("who");
   const [reached, setReached] = useState(0);
@@ -31,22 +31,24 @@ export function Setup({ lang, copy: c, onBack, onHave, onDone }: { lang: Lang; c
   function answer(patch: Partial<Answers>) {
     setA({ ...a, ...patch });
     setError(null);
+    // The worker agreed to recording when they started, so adding a contractor ends with the pay.
+    if (add && (step === "extra" || reached >= 2)) return void finish({ ...a, ...patch });
     const next = Math.max(at + 1, reached);
     setReached(next);
     setStep(STEPS[next]!);
   }
 
-  async function finish() {
+  async function finish(a: Answers) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/start", {
+      const res = await fetch(add ? "/api/job" : "/api/start", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ lang, consent: true, contractorName: a.name, contractorPhone: a.phone, site: null, rateRupees: a.rate, overtimeRupees: a.extra }),
+        body: JSON.stringify({ ...(add ? {} : { lang, consent: true }), contractorName: a.name, contractorPhone: a.phone, site: null, rateRupees: a.rate, overtimeRupees: a.extra }),
       });
       const body = await res.json();
-      if (res.status === 409) return location.reload();
+      if (res.status === 409 && !add) return location.reload();
       if (!res.ok) return setError(errorText(c, body.error));
       onDone(body);
     } catch {
@@ -65,8 +67,8 @@ export function Setup({ lang, copy: c, onBack, onHave, onDone }: { lang: Lang; c
       </div>
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5 wide:justify-center wide:px-8">
         <div className="-mx-3 mt-3 flex flex-wrap justify-between gap-x-3 wide:absolute wide:top-3">
-          <Button variant="ghost" className="h-12 px-3 text-base" onClick={onBack} aria-label={`${c.language}: ${NATIVE[lang]}`}>{NATIVE[lang]}<Pencil className="size-4" /></Button>
-          {at === 0 && <Button variant="ghost" className="h-12 px-3 text-base" onClick={onHave}><KeyRound className="size-4" />{c.haveRecord}</Button>}
+          <Button variant="ghost" className="h-12 px-3 text-base" onClick={onBack} aria-label={add ? c.back : `${c.language}: ${NATIVE[lang]}`}>{add ? <><ArrowLeft className="size-4" />{c.back}</> : <>{NATIVE[lang]}<Pencil className="size-4" /></>}</Button>
+          {at === 0 && onHave && <Button variant="ghost" className="h-12 px-3 text-base" onClick={onHave}><KeyRound className="size-4" />{c.haveRecord}</Button>}
         </div>
         <ol className="flex flex-1 flex-col justify-end gap-3 pt-6 pb-5 wide:flex-none" aria-live="polite">
           {STEPS.slice(0, at).map((s) => (
@@ -85,7 +87,7 @@ export function Setup({ lang, copy: c, onBack, onHave, onDone }: { lang: Lang; c
           {step === "who" && <Who key="who" copy={c} name={a.name} onError={setError} onAnswer={(name, phone) => answer({ name, phone: phone ?? (name === a.name ? a.phone : null) })} />}
           {step === "pay" && <Rupees key="pay" copy={c} value={a.rate} max={20_000} quick={[500, 600, 700, 800]} onError={() => setError(c.needRate)} onAnswer={(rate) => answer({ rate })} />}
           {step === "extra" && <Rupees key="extra" copy={c} value={a.extra} max={5_000} quick={[50, 75, 100]} skip={c.notFixed} onError={() => setError(c.needRate)} onAnswer={(extra) => answer({ extra })} />}
-          {step === "agree" && <Button disabled={busy} className="h-16 w-full text-xl font-semibold" onClick={() => void finish()}>{c.start}</Button>}
+          {step === "agree" && <Button disabled={busy} className="h-16 w-full text-xl font-semibold" onClick={() => void finish(a)}>{c.start}</Button>}
           <div ref={end} />
         </div>
       </main>

@@ -4,16 +4,19 @@ import type { DayRecord } from "./types";
 export type PaidDay = Pick<DayRecord, "date" | "day" | "overtimeHours" | "paidPaise" | "advancePaise"> & { earnedPaise: number };
 export interface Unpaid { date: string; earnedPaise: number; leftPaise: number }
 
-/** Counts all money received against the oldest day first, and returns the days it doesn't fully cover. */
-export function unpaidDays(days: PaidDay[]): Unpaid[] {
-  let pool = days.reduce((n, d) => n + d.paidPaise + d.advancePaise, 0);
+/** Counts all money received against old dues, then the oldest day first. Returns what it doesn't cover. */
+export function unpaidDays(days: PaidDay[], openingPaise = 0): { oldPaise: number; days: Unpaid[] } {
+  // Money taken before the record started counts as already received.
+  let pool = days.reduce((n, d) => n + d.paidPaise + d.advancePaise, 0) - Math.min(0, openingPaise);
+  const old = Math.min(pool, Math.max(0, openingPaise));
+  pool -= old;
   const out: Unpaid[] = [];
   for (const d of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
     const covered = Math.min(pool, d.earnedPaise);
     pool -= covered;
     if (covered < d.earnedPaise) out.push({ date: d.date, earnedPaise: d.earnedPaise, leftPaise: d.earnedPaise - covered });
   }
-  return out;
+  return { oldPaise: Math.max(0, openingPaise) - old, days: out };
 }
 
 export interface Week { from: string; to: string; daysWorked: number; earnedPaise: number; gotPaise: number }

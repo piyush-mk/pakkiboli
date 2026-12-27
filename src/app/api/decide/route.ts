@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { commit, drop, DraftGone } from "@/lib/engine";
+import { commit, drop, DraftGone, loadDraft, saySaved } from "@/lib/engine";
+import { indiaDate } from "@/lib/dates";
 import { PHRASES } from "@/lib/phrases";
 import { speak } from "@/lib/sarvam";
 import { appState, HttpError, requireWorker, route, sameSite } from "@/lib/server";
@@ -12,7 +13,8 @@ export const POST = route(async (d, req: Request) => {
   const w = await requireWorker(d);
   const b = Body.safeParse(await req.json().catch(() => null));
   if (!b.success) throw new HttpError(400, "check_details");
-  const say = b.data.answer === "save" ? PHRASES[w.lang].saved : PHRASES[w.lang].dropped;
+  const before = await loadDraft(d, w.jobId, new Date());
+  const say = b.data.answer === "save" ? saySaved(before?.entries ?? [], indiaDate(), w.lang) : PHRASES[w.lang].dropped;
   if (b.data.answer === "save") {
     try {
       await commit(d, w.jobId, b.data.draftId, { method: "tap", source: null, probability: null }, new Date());

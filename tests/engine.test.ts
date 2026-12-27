@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { appendEvent, openLocal, readEvents, type Db } from "@/lib/db";
-import { commit, DraftGone, takeTurn, type Services, type Worker } from "@/lib/engine";
+import { commit, DraftGone, START, takeTurn, terms, type Services, type Worker } from "@/lib/engine";
 import { balance, currentDays, verifyChain } from "@/lib/ledger";
 import { PHRASES } from "@/lib/phrases";
-import type { PayShare } from "@/lib/types";
+import type { EventBody, PayShare } from "@/lib/types";
 import type { Understood, Answer, TopUp } from "@/lib/understand";
 import { talking, wav } from "./helpers";
 
@@ -41,9 +41,16 @@ describe("a normal day", () => {
     expect(await days()).toMatchObject([{ date: T, day: "full", paidPaise: 20_000 }]);
     expect(verifyChain(await readEvents(db, w.jobId)).ok).toBe(true);
   });
-  test("asks when the day is missing, then keeps the money", async () => {
-    expect((await say({ hears: ".", log: entry({ day: "not_said", money: paid(500) }) })).say).toBe(PHRASES.od.askDay(PHRASES.od.today));
-    expect((await say({ hears: ".", log: entry({ day: "half", money: paid(500) }) })).say).toContain("500");
+  test("money alone is written down, then the work is asked about and added", async () => {
+    expect((await say({ hears: ".", log: entry({ day: "not_said", money: paid(500) }) })).outcome).toBe("confirm");
+    expect((await say({ hears: "ହଁ", answer: ["yes", 1] })).say).toBe(`${PHRASES.od.saved} ${PHRASES.od.askDay(PHRASES.od.today)}`);
+    expect(await days()).toMatchObject([{ day: "unsaid", paidPaise: 50_000 }]);
+    await say({ hears: ".", log: entry({ day: "half" }) });
+    await say({ hears: "ହଁ", answer: ["yes", 1] });
+    expect(await days()).toMatchObject([{ day: "half", paidPaise: 50_000 }]);
+  });
+  test("overtime alone still asks about the day", async () => {
+    expect((await say({ hears: ".", log: entry({ day: "not_said", overtime_hours: 2 }) })).say).toBe(PHRASES.od.askDay(PHRASES.od.today));
   });
   test("asks if unclear money was wages or an advance", async () => {
     expect((await say({ hears: ".", log: entry({ money: paid(500, "not_clear") }) })).outcome).toBe("ask");
@@ -169,6 +176,55 @@ describe("part payments", () => {
     await say({ hears: ".", log: entry({ day: "not_said", money: paid(300) }) });
     expect((await say({ hears: ".", topUp: "unclear" }))).toMatchObject({ outcome: "ask", say: PHRASES.od.askMore("200", "300") });
     expect(await got()).toEqual([200]);
+  });
+});
+
+describe("pay changes and old dues", () => {
+  const event = (b: EventBody) => db.tx((q) => appendEvent(q, w.jobId, b));
+  const save = async (log: Understood) => { await say({ hears: ".", log }); return say({ hears: "ହଁ", answer: ["yes", 1] }); };
+  const due = async () => { const e = await readEvents(db, w.jobId); return balance(currentDays(e), terms(e)).duePaise / 100; };
+  const pay = (from: string, rate: number) => event({ type: "pay_changed", from, ratePaise: rate * 100, overtimePaisePerHour: 10_000 });
+
+  test("new pay counts from its day and leaves earlier days alone", async () => {
+    await save(entry({ date: "2026-12-24" }));
+    await pay(T, 700);
+    await save(entry({ overtime_hours: 1 }));
+    expect(await due()).toBe(600 + 700 + 100);
+  });
+  test("pay for all days replaces every earlier rate", async () => {
+    await save(entry({ date: "2026-12-24" }));
+    await pay(T, 700);
+    await pay(START, 650);
+    await save(entry());
+    expect(await due()).toBe(1300);
+  });
+  test("half pay uses the rate of that day", async () => {
+    await pay(T, 700);
+    const half = [{ rupees: 0, kind: "wages" as const, words: "", share: "half_day_pay" as const }];
+    await save(entry({ date: "2026-12-24", money: half }));
+    await save(entry({ money: half }));
+    expect((await days()).map((d) => d.paidPaise / 100)).toEqual([300, 350]);
+  });
+  test("money owed from before is added, and 'all cleared' includes it", async () => {
+    await event({ type: "old_dues", paise: 200_000 });
+    await save(entry());
+    expect(await due()).toBe(2600);
+    await save(entry({ money: [{ rupees: 0, kind: "wages", words: "", share: "all_due" }] }));
+    expect(await due()).toBe(0);
+  });
+  test("extra taken before is subtracted, and can be corrected", async () => {
+    await event({ type: "old_dues", paise: -50_000 });
+    await save(entry());
+    expect(await due()).toBe(100);
+    await event({ type: "old_dues", paise: 0 });
+    expect(await due()).toBe(600);
+  });
+  test("asked which days are unpaid, it names them", async () => {
+    await save(entry({ date: "2026-12-24", money: paid(250) }));
+    await save(entry());
+    const r = await say({ hears: ".", log: { intent: "unpaid", entries: [] } });
+    expect(r.outcome).toBe("balance");
+    for (const x of [PHRASES.od.yesterday, "350", PHRASES.od.today, "600"]) expect(r.say).toContain(x);
   });
 });
 

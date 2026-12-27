@@ -81,7 +81,7 @@ function Different({ day, copy: c, busy, onCancel, onSend }: { day: Day; copy: C
   const [n, setN] = useState({ ot: from.overtimeHours ? String(from.overtimeHours) : "", paid: from.paidPaise ? String(from.paidPaise / 100) : "", adv: from.advancePaise ? String(from.advancePaise / 100) : "" });
   const rupees = (v: string) => Math.min(100_000, Number(v) || 0) * 100;
   return (
-    <form className="mt-3 grid gap-4 rounded-lg bg-muted p-4" onSubmit={(e) => { e.preventDefault(); onSend({ day: type, overtimeHours: type === "none" ? 0 : Math.min(12, Math.round(Number(n.ot) * 2) / 2 || 0), paidPaise: rupees(n.paid), advancePaise: rupees(n.adv) }); }}>
+    <form className="mt-3 grid gap-4 rounded-lg bg-muted p-4" onSubmit={(e) => { e.preventDefault(); onSend({ day: type, overtimeHours: type === "none" || type === "unsaid" ? 0 : Math.min(12, Math.round(Number(n.ot) * 2) / 2 || 0), paidPaise: rupees(n.paid), advancePaise: rupees(n.adv) }); }}>
       <fieldset>
         <legend className="mb-2 text-lg font-bold">{c.cWhat}</legend>
         <div className="grid grid-cols-3 gap-2">
@@ -92,7 +92,7 @@ function Different({ day, copy: c, busy, onCancel, onSend }: { day: Day; copy: C
           ))}
         </div>
       </fieldset>
-      {([["paid", c.wages, "₹"], ["adv", c.advance, "₹"], ...(type === "none" ? [] : [["ot", c.overtime, c.hours] as const])] as const).map(([k, label, unit]) => (
+      {([["paid", c.wages, "₹"], ["adv", c.advance, "₹"], ...(type === "none" || type === "unsaid" ? [] : [["ot", c.overtime, c.hours] as const])] as const).map(([k, label, unit]) => (
         <div key={k} className="flex items-center justify-between gap-3">
           <Label htmlFor={`${day.eventId}-${k}`} className="text-base">{label} ({unit})</Label>
           <Input id={`${day.eventId}-${k}`} inputMode={k === "ot" ? "decimal" : "numeric"} value={n[k]} placeholder="0" onChange={(e) => setN({ ...n, [k]: e.target.value.replace(k === "ot" ? /[^\d.]/g : /\D/g, "").slice(0, 6) })} className="h-12 w-32 bg-card text-right text-lg md:text-lg" />

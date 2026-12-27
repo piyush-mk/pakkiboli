@@ -1,8 +1,9 @@
-export const LANGS = ["hi", "od", "bn", "te", "mr", "en"] as const;
+export const LANGS = ["hi", "od", "bn", "te", "mr", "ta", "kn", "ml", "gu", "pa", "en"] as const;
 export type Lang = (typeof LANGS)[number];
 export const isLang = (x: unknown): x is Lang => LANGS.includes(x as Lang);
 
-export type DayType = "full" | "half" | "none";
+/** "unsaid": only money was written for the day, nothing about work. */
+export type DayType = "full" | "half" | "none" | "unsaid";
 
 /** Where in a recording a value was spoken. Times are in seconds. */
 export interface Source {
@@ -49,9 +50,14 @@ export interface JobTerms {
   contractorName: string;
   contractorPhone: string | null;
   site: string | null;
+  /** Today's pay. Earlier days may have had another rate. */
   ratePaise: number;
   overtimePaisePerHour: number | null;
+  rates?: Rate[];
+  /** Owed from before the record started. Negative if the worker had taken extra. */
+  openingPaise?: number;
 }
+export interface Rate { from: string; ratePaise: number; overtimePaisePerHour: number | null }
 
 /** The facts two people can agree or disagree about for one day. */
 export interface DayFacts {
@@ -64,6 +70,8 @@ export type Standing = "waiting" | "agreed" | "disputed";
 
 export type EventBody =
   | ({ type: "job_created" } & JobTerms)
+  | ({ type: "pay_changed" } & Rate)
+  | { type: "old_dues"; paise: number }
   | { type: "contractor_answered"; date: string; dayEventId: string; shareId: string; answer: "agreed" | "disputed"; theirs: DayFacts | null }
   | ({ type: "day_logged"; replaces: string | null; readBack: string; confirmation: Confirmation } & DayRecord);
 
@@ -77,6 +85,7 @@ export interface LedgerEvent {
 }
 
 export interface Balance {
+  openingPaise: number;
   daysWorked: number;
   earnedPaise: number;
   paidPaise: number;
