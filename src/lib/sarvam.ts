@@ -8,7 +8,7 @@ export class SarvamError extends Error {
   }
 }
 
-async function call<T>(service: string, path: string, init: { body: () => BodyInit; json?: boolean }, timeoutMs: number): Promise<T> {
+async function call<T>(service: string, path: string, init: { body?: () => BodyInit; json?: boolean }, timeoutMs: number): Promise<T> {
   const key = process.env.SARVAM_API_KEY;
   if (!key) throw new Error("SARVAM_API_KEY is not set");
   for (let attempt = 0; ; attempt++) {
@@ -16,9 +16,9 @@ async function call<T>(service: string, path: string, init: { body: () => BodyIn
     let detail = "";
     try {
       const res = await fetch(BASE + path, {
-        method: "POST",
+        method: init.body ? "POST" : "GET",
         headers: { "api-subscription-key": key, ...(init.json ? { "content-type": "application/json" } : {}) },
-        body: init.body(),
+        body: init.body?.(),
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (res.ok) return (await res.json()) as T;
@@ -68,6 +68,11 @@ const VOICE: Record<Lang, string> = {
   bn: "roopa_bn_conversational",
   te: "pooja_te_conversation",
   mr: "ishita_mr_conversational",
+  ta: "thenmozhi_ta_customer",
+  kn: "spoorthi_kn_customer",
+  ml: "anagha_ml_companion",
+  gu: "pooja_gu_conversational",
+  pa: "anand_pa_conversation",
   en: "simran_en_customer",
 };
 
@@ -129,4 +134,55 @@ export async function choose<K extends string>(state: object, instructions: stri
   }, 15_000);
   const a = r.answers.q;
   return { choice: a.choice, p: a.probabilities[a.choice] };
+}
+
+/** Dictate and Document AI use the standard code for Odia, unlike the speech APIs. */
+const standard = (l: Lang) => (l === "od" ? "or-IN" : `${l}-IN`);
+
+/** A spoken account as clean text: no fillers, and "ten, no, twelve" becomes twelve. */
+export async function dictate(wav: Buffer, lang: Lang, names: string[]): Promise<{ text: string; transcript: string }> {
+  const r = await call<{ text: string; transcript: string }>("dictate", "/v2/dictate", {
+    body: () => {
+      const f = new FormData();
+      f.set("file", new Blob([new Uint8Array(wav)], { type: "audio/wav" }), "speech.wav");
+      f.set("language_code", standard(lang));
+      f.set("style", JSON.stringify({ rules: "Keep every fact, name, date and amount exactly as spoken. Keep the first person. Do not summarise, soften or add anything." }));
+      const words = names.map((n) => n.trim().slice(0, 64)).filter(Boolean);
+      if (words.length) f.set("vocabulary", JSON.stringify(words.map((word) => ({ word }))));
+      return f;
+    },
+  }, 25_000);
+  return { text: (r.text ?? "").trim(), transcript: (r.transcript ?? "").trim() };
+}
+
+export async function translate(text: string, from: Lang, to: Lang): Promise<string> {
+  const r = await call<{ translated_text?: string }>("translate", "/translate", {
+    json: true,
+    body: () => JSON.stringify({ input: text.slice(0, 2000), source_language_code: `${from}-IN`, target_language_code: `${to}-IN`, model: "sarvam-translate:v1" }),
+  }, 15_000);
+  if (!r.translated_text?.trim()) throw new SarvamError(200, "translate", "nothing returned");
+  return r.translated_text.trim();
+}
+
+/** Starts reading a photo with Document AI. The answer is fetched later with `readPage`. */
+export async function startPage(photo: Buffer, mime: string, lang: Lang, schema: object): Promise<string> {
+  const r = await call<{ job_id?: string }>("document", "/doc-ai/v1/job/extract", {
+    body: () => {
+      const f = new FormData();
+      f.set("file", new Blob([new Uint8Array(photo)], { type: mime }), mime === "image/png" ? "page.png" : "page.jpg");
+      f.set("schema", JSON.stringify(schema));
+      f.set("language", standard(lang));
+      return f;
+    },
+  }, 30_000);
+  if (!r.job_id) throw new SarvamError(200, "document", "no job");
+  return r.job_id;
+}
+
+/** Null while the page is still being read. */
+export async function readPage(job: string): Promise<{ result: unknown } | { failed: true } | null> {
+  const { status } = await call<{ status: string }>("document", `/doc-ai/v1/job/${encodeURIComponent(job)}/status`, {}, 10_000);
+  if (status === "failed" || status === "rejected") return { failed: true };
+  if (status !== "completed" && status !== "partially_completed") return null;
+  return { result: (await call<{ result: unknown }>("document", `/doc-ai/v1/job/${encodeURIComponent(job)}/results`, {}, 10_000)).result };
 }

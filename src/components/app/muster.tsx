@@ -55,6 +55,7 @@ const MARK = {
   full: "border-mark bg-mark text-mark-foreground",
   half: "border-mark bg-[linear-gradient(to_top,var(--mark)_50%,var(--card)_50%)] text-foreground",
   none: "border-input bg-card text-muted-foreground",
+  unsaid: "border-dashed border-input bg-card text-foreground",
 };
 
 const Key = ({ kind, label }: { kind: keyof typeof MARK; label: string }) => (

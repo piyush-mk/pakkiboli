@@ -15,9 +15,23 @@ Much of India's daily-wage work runs on spoken agreements. When wages are delaye
 
 **https://pakkiboli.vercel.app** (works on a phone or a laptop, no login)
 
-Pick a language, answer a few questions about the job, then tap the mic and say what happened today. For example, in Hindi: "Aaj poora din kaam kiya, do sau rupaye mile."
+Pick a language, answer a few questions about the job, then tap the mic and say what happened today. For example, in Hindi: "Aaj poora din kaam kiya, aadha paisa mila."
 
-Languages: Odia, Hindi, Bengali, Telugu, Marathi and English.
+Languages: Odia, Hindi, Bengali, Telugu, Marathi, Tamil, Kannada, Malayalam, Gujarati, Punjabi and English.
+
+## What it does
+
+**For the worker**
+- Logs full and half days, overtime, wages and advances by voice, including "got half my pay", "all cleared" and "300 more".
+- Shows which days are still unpaid, week by week, and answers "which days are pending?" aloud.
+- Keeps a separate record for each contractor, with pay changes and money owed from before.
+- Reads old days from a photo of a notebook page. Nothing is written until the worker checks each row.
+- Records "what happened" in their own words, translated for a helpline, with a second model checking the meaning.
+- Opens on a new phone with a secret number, reminds them each evening, and deletes everything if asked.
+
+**For the contractor**
+- A private link, no app or login: agree with each day or say what was different. Both versions stay.
+- "My workers" lists everyone who sent a link, and attendance can be spoken for the whole crew, then checked before sending.
 
 ## How it works
 
@@ -33,9 +47,11 @@ Every amount stays linked to the seconds of the recording it came from. Pakkibol
 | Product | Used for |
 |---|---|
 | Saaras v4 | Speech to text with word timings |
-| Sarvam 105B | Finding the facts in what was said |
-| Sarvam Prism | Telling a clear yes from a no, a change or something unclear |
+| Sarvam 105B | Finding the facts in what was said, and translating statements |
+| Sarvam Prism | Telling a clear yes from anything else, and checking translations |
 | Bulbul v4 Flash | Reading entries back aloud |
+| Dictate | Clean text of a worker's statement |
+| Document AI | Reading a page of an old notebook |
 | Token Factory (Gemma) | Backup when 105B is busy or returns nothing usable |
 
 ## Setup
@@ -58,8 +74,4 @@ To put it online, set `SARVAM_API_KEY` and `DATABASE_URL` (Postgres), then run `
 
 ## Status
 
-The worker's app, the contractor's link and the printable record are here. The live app is a little ahead of this repo, and the newer features arrive in the next pull requests.
-
-**The contractor's link.** The worker sends a private link. The contractor sees each day without logging in, and agrees or says what was different. Both versions stay on the record. The link works for 30 days, only a fingerprint of it is stored, and it never carries the worker's voice.
-
-**The record.** One page to print or show, with every day, the money, and what the contractor said. The worker chooses whether their recordings come with it. It isn't a legal ruling.
+Built during the hackathon and tested with computer-made voices and pages. Real voices, real handwriting and a native check of the newer languages are still to come. The record isn't a legal ruling.

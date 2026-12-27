@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { indiaDate } from "./dates";
 import { appendEvent, readEvents, type Db, type Queryable } from "./db";
 import { terms } from "./engine";
-import { balance, currentDays, dayEarnings, sameFacts, standing, verifyChain, type CurrentDay } from "./ledger";
+import { balance, currentDays, dayEarnings, sameFacts, standing, statements, verifyChain, type CurrentDay, type Statement } from "./ledger";
 import { shownNames } from "./names";
 import { readBack } from "./phrases";
 import type { Balance, DayFacts, JobTerms, Lang, LedgerEvent, Standing } from "./types";
@@ -36,7 +36,7 @@ export async function openShare(q: Queryable, token: string, kind: ShareKind, no
 }
 
 export interface SharedDay extends CurrentDay { status: Standing; theirs: DayFacts | null; earnedPaise: number }
-export interface Shared { workerName: string | null; job: JobTerms; days: SharedDay[]; balance: Balance; intact: boolean; lastHash: string; today: string }
+export interface Shared { workerName: string | null; job: JobTerms; days: SharedDay[]; balance: Balance; intact: boolean; lastHash: string; today: string; statements: Statement[] }
 
 export function daysWithStanding(events: LedgerEvent[], job: JobTerms): SharedDay[] {
   return currentDays(events).map((d) => ({ ...d, ...standing(events, d), earnedPaise: dayEarnings(d, job) }));
@@ -47,8 +47,8 @@ export async function readShared(q: Queryable, o: Opened, lang: Lang): Promise<S
   const job = terms(events);
   const days = daysWithStanding(events, job);
   return {
-    workerName: o.workerName, days, balance: balance(days, job), intact: verifyChain(events).ok, lastHash: events.at(-1)!.hash, today: indiaDate(),
-    job: { contractorPhone: job.contractorPhone, ratePaise: job.ratePaise, overtimePaisePerHour: job.overtimePaisePerHour, ...(await shownNames(q, o.jobId, lang, job)) },
+    workerName: o.workerName, days, balance: balance(days, job), intact: verifyChain(events).ok, lastHash: events.at(-1)!.hash, today: indiaDate(), statements: statements(events),
+    job: { contractorPhone: job.contractorPhone, ratePaise: job.ratePaise, overtimePaisePerHour: job.overtimePaisePerHour, rates: job.rates, openingPaise: job.openingPaise, ...(await shownNames(q, o.jobId, lang, job)) },
   };
 }
 
@@ -91,6 +91,7 @@ export async function acceptTheirs(db: Db, jobId: string, lang: Lang, dayEventId
 /** Recordings a case file may play: only those behind a day in the ledger. */
 export function clipsInLedger(events: LedgerEvent[]): Set<string> {
   const ids = new Set<string>();
+  for (const s of statements(events)) ids.add(s.source.clipId);
   for (const { body: b } of events) {
     if (b.type !== "day_logged") continue;
     for (const s of Object.values(b.sources)) if (s) ids.add(s.clipId);
@@ -101,6 +102,6 @@ export function clipsInLedger(events: LedgerEvent[]): Set<string> {
 
 /** Removes everything the contractor shouldn't receive, including where the voice clips are. */
 export function forContractor(s: Shared) {
-  return { workerName: s.workerName, contractorName: s.job.contractorName, today: s.today, days: s.days.map(({ eventId, date, day, overtimeHours, paidPaise, advancePaise, status, theirs }) => ({ eventId, date, day, overtimeHours, paidPaise, advancePaise, status, theirs })) };
+  return { workerName: s.workerName, contractorName: s.job.contractorName, today: s.today, days: s.days.map(({ eventId, date, day, overtimeHours, paidPaise, advancePaise, status, theirs, paper }) => ({ eventId, date, day, overtimeHours, paidPaise, advancePaise, status, theirs, paper: !!paper })) };
 }
 export type ContractorView = ReturnType<typeof forContractor>;

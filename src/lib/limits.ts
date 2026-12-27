@@ -4,7 +4,7 @@ import type { Queryable } from "./db";
 import { HttpError } from "./http-error";
 
 /** Most uses in one day across everyone, so a public link can't run up the Sarvam bill. */
-const DAILY = { turns: 1500, starts: 400, starts_per_visitor: 40 };
+const DAILY = { turns: 1500, starts: 400, starts_per_visitor: 40, keys_per_worker: 10, papers: 200, papers_per_worker: 12, opens: 2000, opens_per_visitor: 30, crew: 500, crew_per_visitor: 40 };
 
 export async function spend(q: Queryable, what: keyof typeof DAILY, who = "", now = new Date()): Promise<void> {
   const { rows } = await q.query<{ n: number }>(

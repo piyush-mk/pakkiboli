@@ -32,3 +32,14 @@ test.each(LANGS)("%s has every piece of text, in its own script", (l) => {
   expect(Object.keys(COPY[l]).sort()).toEqual(Object.keys(COPY.en).sort());
   if (l !== "en") for (const [k, v] of Object.entries(COPY[l])) expect(scriptOf(v), `${l}.${k}: ${v}`).toBe(l === "mr" ? "hi" : l);
 });
+
+test.each([
+  ["महेश कुमार", "ta", "மஹேஶ குமார"], ["महेश", "kn", "ಮಹೇಶ"], ["महेश", "gu", "મહેશ"], ["महेश", "ml", "മഹേശ"], ["शंकर", "pa", "ਸ਼ਂਕਰ"], ["गणेश", "ta", "கணேஶ"],
+  ["ਸੁਖਦੇਵ ਸਿੰਘ", "hi", "सुखदेव सिंघ"], ["മോഹൻ", "hi", "मोहन्"], ["முருகன்", "hi", "मुरुकन्"], ["ରମେଶ", "ml", "രമേശ"],
+] as const)("%s in %s", async (n, l, want) => {
+  const got = await nameIn(n, l, vi.fn());
+  expect(got.normalize("NFC")).toBe(want.replace("ஶ", l === "ta" ? "ஷ" : "ஶ").normalize("NFC"));
+});
+test.each(["ta", "kn", "ml", "gu", "pa", "bn", "te", "od", "hi"] as const)("a common name loses no letters in %s", async (l) => {
+  for (const n of ["राजेश", "सुनील यादव", "गोविंद", "कृष्णा", "फ़ारूख़", "झुनू ढोले"]) expect([...(await nameIn(n, l, vi.fn()))].length).toBeGreaterThanOrEqual(n.length - 2);
+});

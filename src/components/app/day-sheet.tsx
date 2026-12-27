@@ -43,6 +43,7 @@ export function DaySheet({ date, state, copy: c, onClose, onSpeak, onAccept }: {
             <Button variant="outline" disabled={busy} className="h-auto min-h-12 bg-card py-2 text-base font-semibold whitespace-normal" onClick={async () => { setBusy(true); await onAccept(d.eventId); setBusy(false); }}>{c.acceptTheirs}</Button>
           </div>
         )}
+        {d?.paper && <p className="mt-2 text-muted-foreground">{c.fromPaper}. <a className="font-semibold text-foreground underline underline-offset-4" href={`/api/paper/${d.paper.id}/photo`} target="_blank" rel="noopener noreferrer">{c.seePhoto}</a></p>}
         {!!d?.edits && <p className="mt-2 text-muted-foreground">{c.changed}</p>}
         {canAdd && <Button className="mt-5 h-14 text-lg font-semibold" onClick={() => onSpeak(date)}><Mic className="size-5" />{d ? c.fixDay : c.addDay}</Button>}
       </SheetContent>

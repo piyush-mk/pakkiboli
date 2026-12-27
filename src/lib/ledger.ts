@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Balance, DayFacts, DayRecord, EventBody, JobTerms, LedgerEvent, Standing } from "./types";
+import type { Balance, DayFacts, DayRecord, EventBody, JobTerms, Lang, LedgerEvent, Rate, Source, Standing } from "./types";
 
 export const GENESIS = "0".repeat(64);
 
@@ -44,14 +44,21 @@ export function currentDays(events: LedgerEvent[]): CurrentDay[] {
   const byDate = new Map<string, CurrentDay>();
   for (const e of events) {
     if (e.body.type !== "day_logged") continue;
-    const { date, day, overtimeHours, paidPaise, advancePaise, sources } = e.body;
+    const { date, day, overtimeHours, paidPaise, advancePaise, sources, paper } = e.body;
     byDate.set(date, {
-      date, day, overtimeHours, paidPaise, advancePaise, sources,
+      date, day, overtimeHours, paidPaise, advancePaise, sources, ...(paper ? { paper } : {}),
       eventId: e.id,
       edits: (byDate.get(date)?.edits ?? -1) + 1,
     });
   }
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export interface Statement { id: string; at: string; text: string; lang: Lang; source: Source }
+/** What the worker said happened, in their own words. Removed ones stay in the ledger but are not shown. */
+export function statements(events: LedgerEvent[]): Statement[] {
+  const gone = new Set(events.flatMap((e) => (e.body.type === "statement_removed" ? [e.body.statementId] : [])));
+  return events.flatMap((e) => (e.body.type === "statement" && !gone.has(e.id) ? [{ id: e.id, at: e.createdAt, text: e.body.text, lang: e.body.lang, source: e.body.source }] : []));
 }
 
 export const sameFacts = (a: DayFacts, b: DayFacts): boolean =>
@@ -74,21 +81,27 @@ export function standing(events: LedgerEvent[], d: CurrentDay): { status: Standi
   return { status: seen?.type === "day_logged" && sameFacts(seen, d) ? "agreed" : "waiting", theirs: null };
 }
 
-export function dayEarnings(d: Pick<DayRecord, "day" | "overtimeHours">, t: Pick<JobTerms, "ratePaise" | "overtimePaisePerHour">): number {
-  const base = d.day === "full" ? t.ratePaise : d.day === "half" ? Math.round(t.ratePaise / 2) : 0;
-  return base + Math.round(d.overtimeHours * (t.overtimePaisePerHour ?? 0));
+type Pay = Pick<JobTerms, "ratePaise" | "overtimePaisePerHour" | "rates" | "openingPaise">;
+
+/** The agreed pay on a given day. */
+export const rateOn = (date: string, t: Pay): Pick<Rate, "ratePaise" | "overtimePaisePerHour"> => t.rates?.findLast((r) => r.from <= date) ?? t;
+
+export function dayEarnings(d: Pick<DayRecord, "date" | "day" | "overtimeHours">, t: Pay): number {
+  const r = rateOn(d.date, t);
+  const base = d.day === "full" ? r.ratePaise : d.day === "half" ? Math.round(r.ratePaise / 2) : 0;
+  return base + Math.round(d.overtimeHours * (r.overtimePaisePerHour ?? 0));
 }
 
-export function balance(days: DayRecord[], terms: Pick<JobTerms, "ratePaise" | "overtimePaisePerHour">): Balance {
-  const b: Balance = { daysWorked: 0, earnedPaise: 0, paidPaise: 0, advancePaise: 0, duePaise: 0, unpricedOvertimeHours: 0 };
+export function balance(days: DayRecord[], terms: Pay): Balance {
+  const b: Balance = { openingPaise: terms.openingPaise ?? 0, daysWorked: 0, earnedPaise: 0, paidPaise: 0, advancePaise: 0, duePaise: 0, unpricedOvertimeHours: 0 };
   for (const d of days) {
     b.daysWorked += d.day === "full" ? 1 : d.day === "half" ? 0.5 : 0;
     b.earnedPaise += dayEarnings(d, terms);
     b.paidPaise += d.paidPaise;
     b.advancePaise += d.advancePaise;
-    if (terms.overtimePaisePerHour === null) b.unpricedOvertimeHours += d.overtimeHours;
+    if (rateOn(d.date, terms).overtimePaisePerHour === null) b.unpricedOvertimeHours += d.overtimeHours;
   }
-  b.duePaise = b.earnedPaise - b.paidPaise - b.advancePaise;
+  b.duePaise = b.openingPaise + b.earnedPaise - b.paidPaise - b.advancePaise;
   return b;
 }
 
