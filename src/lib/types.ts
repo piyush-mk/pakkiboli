@@ -12,6 +12,8 @@ export interface Source {
   end: number | null;
 }
 
+export type PayShare = "day_pay" | "half_day_pay" | "all_due" | "half_due" | "not_said";
+
 /** One day as the worker described it. `null` means it wasn't mentioned. */
 export interface DraftEntry {
   date: string;
@@ -21,6 +23,10 @@ export interface DraftEntry {
   advancePaise: number | null;
   /** Rupees that were mentioned without saying if they were wages or an advance. */
   unclearRupees: number | null;
+  /** Pay described without a number, such as "half my pay" or "all of it". Code turns it into rupees. */
+  paidShare?: PayShare | null;
+  /** Whether new money comes on top of what is already written for the day. */
+  adds?: "more" | "total" | null;
   sources: Partial<Record<"day" | "overtime" | "paid" | "advance", Source>>;
 }
 

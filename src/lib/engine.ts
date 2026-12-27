@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { indiaDate, loggableDates } from "./dates";
 import { appendEvent, readEvents, type Db, type Queryable } from "./db";
-import { balance, currentDays, type CurrentDay } from "./ledger";
+import { balance, currentDays, dayEarnings, type CurrentDay } from "./ledger";
 import { dayName, PHRASES, readBack, rupees, sayBalance } from "./phrases";
 import { transcribe } from "./sarvam";
 import type { Confirmation, DraftEntry, JobTerms, Lang, LedgerEvent } from "./types";
-import { readAnswer, toDraft, understand } from "./understand";
+import { readAnswer, readTopUp, toDraft, understand } from "./understand";
 import { hasSpeech, wavDurationMs } from "./wav";
 
 /** What the engine needs from the outside, so tests can replace it. */
@@ -13,9 +13,10 @@ export interface Services {
   transcribe: typeof transcribe;
   understand: typeof understand;
   readAnswer: typeof readAnswer;
+  readTopUp: typeof readTopUp;
   now: () => Date;
 }
-export const live: Services = { transcribe, understand, readAnswer, now: () => new Date() };
+export const live: Services = { transcribe, understand, readAnswer, readTopUp, now: () => new Date() };
 
 export interface Worker { id: string; lang: Lang; jobId: string }
 
@@ -24,7 +25,10 @@ export interface DraftState {
   entries: DraftEntry[];
   said: string;
   replacing: boolean;
+  /** Set while asking if new money is on top of what is already written, or the total. */
+  topUp?: { date: string; field: MoneyField; old: number; now: number } | null;
 }
+type MoneyField = "paidPaise" | "advancePaise";
 export interface Draft extends DraftState { id: string }
 
 export interface TurnResult {
@@ -35,6 +39,8 @@ export interface TurnResult {
 }
 
 export const YES_THRESHOLD = 0.85;
+/** Lower than a yes, because the result is still read back before anything is saved. */
+const TOP_UP_THRESHOLD = 0.6;
 const DRAFT_TTL_MS = 30 * 60_000;
 
 export async function loadDraft(q: Queryable, jobId: string, now: Date): Promise<Draft | null> {
@@ -74,16 +80,50 @@ export function mergeWithRecord(e: DraftEntry, old: CurrentDay | undefined): Dra
 }
 
 /** Works out the next thing to say: ask for what's missing, or read the note back. */
-export function nextStep(raw: DraftEntry[], days: CurrentDay[], today: string, lang: Lang, before: DraftEntry[] = []): DraftState {
+export function nextStep(raw: DraftEntry[], days: CurrentDay[], today: string, lang: Lang, job: JobTerms, before: DraftEntry[] = []): DraftState {
   const p = PHRASES[lang];
+  let topUp: DraftState["topUp"] = null;
   // A day already in the draft was merged on an earlier turn. Merging again would undo "no, I wasn't paid".
-  const entries = raw.map((e) => (before.some((b) => b.date === e.date) ? e : mergeWithRecord(e, days.find((d) => d.date === e.date))));
+  const entries = raw.map((e) => (before.some((b) => b.date === e.date) ? { ...e } : mergeWithRecord(e, days.find((d) => d.date === e.date))));
+  for (const e of entries) {
+    const old = days.find((d) => d.date === e.date);
+    const settled = settleShare(e, entries, days, job);
+    for (const field of ["paidPaise", "advancePaise"] as const) {
+      const said = field === "paidPaise" && settled === "day" ? e.paidPaise : raw.find((r) => r.date === e.date)?.[field];
+      const had = old?.[field];
+      if (!said || !had || settled === "due" || before.find((b) => b.date === e.date)?.[field]) continue;
+      // A second payment on the same day must not quietly replace the first.
+      if (e.adds === "more") e[field] = had + said;
+      else if (e.adds !== "total") topUp ??= { date: e.date, field, old: had, now: said };
+    }
+  }
   const replacing = entries.some((e) => days.some((d) => d.date === e.date));
   const unclear = entries.find((e) => e.unclearRupees);
   if (unclear) return { stage: "asking", entries, replacing, said: p.askKind(rupees(unclear.unclearRupees! * 100)) };
   const missing = entries.find((e) => e.day === null);
   if (missing) return { stage: "asking", entries, replacing, said: p.askDay(dayName(missing.date, today, lang)) };
+  if (topUp) return { stage: "asking", entries, replacing, topUp, said: p.askMore(rupees(topUp.old), rupees(topUp.now)) };
+  if (entries.some((e) => e.paidShare)) return { stage: "asking", entries, replacing, said: p.askAmount };
   return { stage: "confirming", entries, replacing, said: readBack(entries, today, lang, replacing) };
+}
+
+/**
+ * Turns "half my pay" or "all of it" into rupees, using the agreed rate and the ledger.
+ * Leaves the entry alone if the day isn't known yet, or if there is nothing to work it out from.
+ */
+function settleShare(e: DraftEntry, entries: DraftEntry[], days: CurrentDay[], job: JobTerms): "day" | "due" | null {
+  if (!e.paidShare || e.paidShare === "not_said" || e.day === null) return null;
+  const facts = (x: DraftEntry) => ({ date: x.date, day: x.day ?? "none", overtimeHours: x.overtimeHours ?? 0, paidPaise: x.paidPaise ?? 0, advancePaise: x.advancePaise ?? 0, sources: {} });
+  const ofDay = e.paidShare === "day_pay" || e.paidShare === "half_day_pay";
+  const had = days.find((d) => d.date === e.date)?.paidPaise ?? 0;
+  const whole = ofDay
+    ? dayEarnings(facts(e), job)
+    : balance([...days.filter((d) => !entries.some((x) => x.date === d.date)), ...entries.map((x) => (x === e ? { ...facts(e), paidPaise: had } : facts(x)))], job).duePaise;
+  const paise = e.paidShare === "half_day_pay" || e.paidShare === "half_due" ? Math.round(whole / 2) : whole;
+  if (paise <= 0) return null;
+  e.paidPaise = ofDay ? paise : had + paise;
+  e.paidShare = null;
+  return ofDay ? "day" : "due";
 }
 
 export class DraftGone extends Error {}
@@ -145,12 +185,22 @@ export async function takeTurn(db: Db, worker: Worker, wav: Buffer, opts: { date
     if (a.answer !== "change") return reply("confirm", p.yesOrNo, draft);
   }
 
+  if (draft?.stage === "asking" && draft.topUp) {
+    const { date, field, old, now: added } = draft.topUp;
+    const a = await s.readTopUp(draft.said, t.text);
+    if (a.answer !== "unclear" && a.p >= TOP_UP_THRESHOLD) {
+      const fixed = draft.entries.map((e) => (e.date === date ? { ...e, [field]: a.answer === "more" ? old + added : added, adds: "total" as const } : e));
+      const next = await saveDraft(db, worker.jobId, nextStep(fixed, currentDays(events), today, worker.lang, job, draft.entries), now);
+      return reply(next.stage === "confirming" ? "confirm" : "ask", next.said, next);
+    }
+  }
+
   const usable = opts.date && loggableDates(today).includes(opts.date) ? opts.date : today;
   const u = await s.understand(t.text, today, draft?.entries.at(-1)?.date ?? usable, draft?.entries ?? null, draft?.said ?? null);
   const days = currentDays(events);
   if (u.intent === "balance") return reply("balance", sayBalance(balance(days, job), worker.lang), draft);
   const entries = u.intent === "log" ? toDraft(u, t, clip, draft?.entries ?? null) : [];
   if (!entries.length) return reply(draft?.stage === "confirming" ? "confirm" : "ask", draft ? draft.said : p.example, draft);
-  const next = await saveDraft(db, worker.jobId, nextStep(entries, days, today, worker.lang, draft?.entries), now);
+  const next = await saveDraft(db, worker.jobId, nextStep(entries, days, today, worker.lang, job, draft?.entries), now);
   return reply(next.stage === "confirming" ? "confirm" : "ask", next.said, next);
 }

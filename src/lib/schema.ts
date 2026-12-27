@@ -19,6 +19,10 @@ create table if not exists share (
   with_audio boolean not null default false, created_at timestamptz not null, expires_at timestamptz not null);
 create table if not exists shown_name (
   job_id uuid not null references job(id), lang text not null, contractor text not null, site text, primary key(job_id, lang));
+create table if not exists record_key (
+  worker_id uuid primary key references worker(id), code_hash text not null unique, created_at timestamptz not null default now());
+create table if not exists session (
+  token_hash text primary key, worker_id uuid not null references worker(id), created_at timestamptz not null default now());
 create table if not exists used (day date not null, what text not null, n int not null, primary key(day, what));
 create or replace function event_is_append_only() returns trigger language plpgsql as $$
   begin raise exception 'ledger events cannot be changed'; end $$;

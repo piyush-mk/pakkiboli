@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Send, ShieldAlert, ShieldCheck } from "lucide-react";
+import { FileText, KeyRound, ReceiptText, Send, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,8 @@ import { COPY, errorText } from "@/lib/i18n";
 import type { AppState } from "@/lib/server";
 import type { Lang } from "@/lib/types";
 import { DaySheet } from "./day-sheet";
+import { KeySheet } from "./key-sheet";
+import { MoneySheet } from "./money-sheet";
 import { ShareSheet } from "./share-sheet";
 import { Settings } from "./settings";
 import { Muster } from "./muster";
@@ -20,6 +22,8 @@ export function Home({ state, setState }: { state: AppState; setState: (s: AppSt
   const talk = useTalk(useCallback((s: AppState) => setState(s), [setState]));
   const [open, setOpen] = useState<string | null>(null);
   const [sharing, setSharing] = useState<"contractor" | "case" | null>(null);
+  const [keyOpen, setKeyOpen] = useState(false);
+  const [account, setAccount] = useState(false);
   const [switching, setSwitching] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const b = state.balance;
@@ -70,6 +74,7 @@ export function Home({ state, setState }: { state: AppState; setState: (s: AppSt
             {b.advancePaise > 0 && <Row k={c.advance} v={`− ${money(b.advancePaise)}`} />}
           </dl>
           {b.unpricedOvertimeHours > 0 && <p className="mt-2 text-muted-foreground">{c.noOvertimeRate}</p>}
+          {state.days.length > 0 && <Button variant="outline" className="mt-5 h-14 w-full justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setAccount(true)}><ReceiptText className="size-5" />{c.fullAccount}</Button>}
         </section>
 
         <Muster state={state} copy={c} onOpen={setOpen} />
@@ -78,6 +83,7 @@ export function Home({ state, setState }: { state: AppState; setState: (s: AppSt
           <div className="mt-6 grid gap-2">
             <Button variant="outline" className="h-14 justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setSharing("contractor")}><Send className="size-5" />{c.askContractor}</Button>
             <Button variant="outline" className="h-14 justify-start gap-3 bg-card px-4 text-lg font-semibold" onClick={() => setSharing("case")}><FileText className="size-5" />{c.caseFile}</Button>
+            <Button variant={state.hasKey ? "ghost" : "outline"} className={`h-14 justify-start gap-3 px-4 text-lg font-semibold ${state.hasKey ? "" : "border-2 border-haldi bg-card"}`} onClick={() => setKeyOpen(true)}><KeyRound className="size-5" />{c.keepSafe}</Button>
           </div>
         )}
         <p className={`mt-6 flex items-center gap-2 ${state.intact ? "text-muted-foreground" : "font-semibold text-brick"}`}>
@@ -86,6 +92,8 @@ export function Home({ state, setState }: { state: AppState; setState: (s: AppSt
         </p>
       </main>
 
+      <KeySheet open={keyOpen} state={state} copy={c} onClose={() => setKeyOpen(false)} onState={setState} />
+      <MoneySheet open={account} state={state} copy={c} onClose={() => setAccount(false)} onDay={(d) => { setAccount(false); setOpen(d); }} />
       <ShareSheet kind={sharing} state={state} copy={c} onClose={() => setSharing(null)} onName={(workerName) => setState({ ...state, workerName })} />
       <TalkPanel ref={panel} state={state} copy={c} talk={talk} />
       <DaySheet date={open} state={state} copy={c} onClose={() => setOpen(null)} onAccept={accept}

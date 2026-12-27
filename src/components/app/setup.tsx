@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookUser, Pencil } from "lucide-react";
+import { ArrowRight, BookUser, KeyRound, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ const STEPS: Step[] = ["who", "pay", "extra", "agree"];
 interface Answers { name: string; phone: string | null; rate: number | null; extra: number | null }
 
 /** Setup as a short chat: one question at a time, with each answer still there to change. */
-export function Setup({ lang, copy: c, onBack, onDone }: { lang: Lang; copy: Copy; onBack: () => void; onDone: (s: AppState) => void }) {
+export function Setup({ lang, copy: c, onBack, onHave, onDone }: { lang: Lang; copy: Copy; onBack: () => void; onHave: () => void; onDone: (s: AppState) => void }) {
   const [a, setA] = useState<Answers>({ name: "", phone: null, rate: null, extra: null });
   const [step, setStep] = useState<Step>("who");
   const [reached, setReached] = useState(0);
@@ -64,7 +64,10 @@ export function Setup({ lang, copy: c, onBack, onDone }: { lang: Lang; copy: Cop
         <p className="mt-3 max-w-[24ch] text-xl text-white/85">{c.tagline}</p>
       </div>
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col px-5 wide:justify-center wide:px-8">
-        <Button variant="ghost" className="-ml-3 mt-3 h-12 self-start px-3 text-base wide:absolute wide:top-3" onClick={onBack} aria-label={`${c.language}: ${NATIVE[lang]}`}>{NATIVE[lang]}<Pencil className="size-4" /></Button>
+        <div className="-mx-3 mt-3 flex flex-wrap justify-between gap-x-3 wide:absolute wide:top-3">
+          <Button variant="ghost" className="h-12 px-3 text-base" onClick={onBack} aria-label={`${c.language}: ${NATIVE[lang]}`}>{NATIVE[lang]}<Pencil className="size-4" /></Button>
+          {at === 0 && <Button variant="ghost" className="h-12 px-3 text-base" onClick={onHave}><KeyRound className="size-4" />{c.haveRecord}</Button>}
+        </div>
         <ol className="flex flex-1 flex-col justify-end gap-3 pt-6 pb-5 wide:flex-none" aria-live="polite">
           {STEPS.slice(0, at).map((s) => (
             <li key={s} className="grid gap-2">

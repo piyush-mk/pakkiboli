@@ -20,9 +20,12 @@ export async function currentWorker(d: Db): Promise<Worker | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   const { rows } = await d.query<{ id: string; lang: Lang; job_id: string }>(
-    "select w.id, w.lang, j.id as job_id from worker w join job j on j.worker_id=w.id where w.token_hash=$1", [hashToken(token)]);
+    "select w.id, w.lang, j.id as job_id from worker w join job j on j.worker_id=w.id where w.token_hash=$1 or w.id=(select worker_id from session where token_hash=$1)", [hashToken(token)]);
   return rows[0] ? { id: rows[0].id, lang: rows[0].lang, jobId: rows[0].job_id } : null;
 }
+
+/** This phone's own session, so that it stays signed in when the others are signed out. */
+export const thisSession = async (): Promise<string> => hashToken((await cookies()).get(COOKIE)?.value ?? "");
 
 export async function requireWorker(d: Db): Promise<Worker> {
   const w = await currentWorker(d);
@@ -49,13 +52,13 @@ export async function sameSite(): Promise<void> {
 }
 
 export type DayView = SharedDay;
-export interface AppState { today: string; lang: Lang; job: JobTerms; days: DayView[]; balance: Balance; draft: Draft | null; intact: boolean; workerName: string | null }
+export interface AppState { today: string; lang: Lang; job: JobTerms; days: DayView[]; balance: Balance; draft: Draft | null; intact: boolean; workerName: string | null; hasKey: boolean }
 
 export async function appState(d: Db, w: Worker): Promise<AppState> {
   const events = await readEvents(d, w.jobId);
   const job = terms(events);
   const days = daysWithStanding(events, job);
-  const { rows } = await d.query<{ name: string | null }>("select name from worker where id=$1", [w.id]);
+  const { rows } = await d.query<{ name: string | null; has_key: boolean }>("select name, exists(select 1 from record_key where worker_id=worker.id) as has_key from worker where id=$1", [w.id]);
   const { contractorPhone, ratePaise, overtimePaisePerHour } = job;
   const { contractorName, site } = await shownNames(d, w.jobId, w.lang, job);
   return {
@@ -63,6 +66,7 @@ export async function appState(d: Db, w: Worker): Promise<AppState> {
     lang: w.lang,
     job: { contractorName, contractorPhone, site, ratePaise, overtimePaisePerHour },
     workerName: rows[0]?.name ?? null,
+    hasKey: rows[0]?.has_key ?? false,
     days,
     balance: balance(days, job),
     draft: await loadDraft(d, w.jobId, new Date()),

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { PHRASES, readBack, sayBalance } from "@/lib/phrases";
 import { LANGS } from "@/lib/types";
-import { dateFor, fixOvertime, fixWeekday, locate, resolve, toDraft } from "@/lib/understand";
+import { dateFor, fixKind, fixOvertime, fixRupees, fixWeekday, leftOut, locate, numbersIn, resolve, toDraft } from "@/lib/understand";
 import { hasSpeech, wavDurationMs } from "@/lib/wav";
 import { talking, wav } from "./helpers";
 
@@ -93,5 +93,63 @@ describe("audio files", () => {
     const b = wav(1);
     b.writeUInt32LE(0xffffffff, 40);
     expect(wavDurationMs(b)).toBe(1000);
+  });
+});
+
+describe("replies that leave something out", () => {
+  const day = (when: "today" | "yesterday") => ({ when, words: "", work: "full" as const, overtime_hours: 0, overtime_words: "" });
+  const r = (meaning: string, days: ReturnType<typeof day>[]) => ({ meaning, intent: "log" as const, days, amounts: [] });
+  test("a day named in the summary but not listed", () => {
+    expect(leftOut(r("Yesterday was half a day and today full", [day("yesterday")]))).toBe(true);
+    expect(leftOut(r("Yesterday was half a day and today full", [day("yesterday"), day("today")]))).toBe(false);
+  });
+  test("money named in the summary but not listed", () => {
+    expect(leftOut(r("Worked today and got 200", [day("today")]))).toBe(true);
+    expect(leftOut(r("Worked the full day", [day("today")]))).toBe(false);
+  });
+});
+
+describe("putting money in the right place", () => {
+  const got = (words: string, rupees: number) => ({ meaning: "x", intent: "log" as const, days: [], amounts: [{ when: "today" as const, words, rupees, what_happened: "got_as_wages" as const, size: "amount_not_said" as const, adds: "not_said" as const }] });
+  test("reads digits in any script", () => {
+    expect(numbersIn("₹1,200 और ५००, ୩୦୦")).toEqual([1200, 500, 300]);
+  });
+  test("a number that was heard is used even if the model drops it", () => {
+    expect(fixRupees(got("100 रुपये मिले", 0), "आज आधा दिन काम किया, 100 रुपये मिले", null).amounts[0]).toMatchObject({ rupees: 100, size: "rupees_said" });
+  });
+  test.each(["पैसा नहीं मिला", "ପଇସା ମିଳିଲା ନାହିଁ", "টাকা পাইনি", "డబ్బులు ఇవ్వలేదు", "पैसे मिळाले नाही", "didn't get paid"])("%s is not a payment", (words) => {
+    const raw = got(words, 0);
+    raw.amounts[0]!.size = "full_day_pay" as never;
+    expect(resolve(fixRupees(raw, words, null), "2026-12-25").entries).toEqual([]);
+  });
+  test("an amount is found in the sentence, but hours are not money", () => {
+    expect(fixRupees(got("ମିଳିଲା", 0), "ସନ୍ଧ୍ୟାରେ ଆଉ ₹200 ମିଳିଲା।", null).amounts[0]!.rupees).toBe(200);
+    expect(fixRupees(got("कुछ पैसा मिला", 0), "2 घंटे ओवरटाइम, कुछ पैसा मिला", null).amounts[0]!.rupees).toBe(0);
+  });
+  test("a number nobody said is not used", () => {
+    expect(fixRupees(got("और मिले", 300), "उसके अलावा और मिले", null).amounts[0]).toMatchObject({ rupees: 0, size: "amount_not_said" });
+    const note = [{ date: "2026-12-25", day: "full" as const, overtimeHours: null, paidPaise: 30_000, advancePaise: null, unclearRupees: null, sources: {} }];
+    expect(fixRupees(got("", 300), "हाँ और वो आधा दिन था", note).amounts[0]!.rupees).toBe(300);
+  });
+  test("a spoken number is never replaced by a share of the pay", () => {
+    const raw = { meaning: "half day, got money", intent: "log" as const, days: [], amounts: [{ when: "today" as const, words: "ତିନି ଶହ ମିଳିଲା", rupees: 0, what_happened: "got_as_wages" as const, size: "half_day_pay" as const, adds: "not_said" as const }] };
+    expect(leftOut(raw)).toBe(true);
+    expect(resolve(raw, "2026-12-25").entries[0]!.money[0]!.share).toBe("not_said");
+  });
+  const T25 = "2026-12-25";
+  const note = [{ date: T25, day: "full" as const, overtimeHours: null, paidPaise: 50_000, advancePaise: null, unclearRupees: null, sources: {} }];
+  const none = { meaning: "that was an advance", intent: "log" as const, days: [], amounts: [] };
+  test("'that was an advance' moves the amount instead of losing it", () => {
+    const e = resolve(fixKind(none, "वो तो एडवांस था", note, T25), T25, note).entries;
+    expect(e).toMatchObject([{ day: "full", money: [{ rupees: 500, kind: "advance" }] }]);
+  });
+  test("other replies are left alone", () => {
+    expect(fixKind(none, "ठीक है", note, T25)).toBe(none);
+    expect(fixKind(none, "वो तो एडवांस था", null, T25)).toBe(none);
+  });
+  test("a spoken weekday beats the model's guess, but not when it means today", () => {
+    const raw = (when: "today" | "day_before_yesterday") => ({ ...none, days: [{ when, words: "", work: "full" as const, overtime_hours: 0, overtime_words: "" }] });
+    expect(fixWeekday(raw("day_before_yesterday"), "सोमवार को काम किया").days[0]!.when).toBe("monday");
+    expect(fixWeekday(raw("today"), "आज शुक्रवार है, काम किया").days[0]!.when).toBe("today");
   });
 });
