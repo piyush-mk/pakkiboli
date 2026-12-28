@@ -80,7 +80,7 @@ const VOICE: Record<Lang, string> = {
 export async function speak(text: string, lang: Lang, voice = VOICE[lang]): Promise<string> {
   const r = await call<{ audios: string[] }>("text-to-speech", "/text-to-speech", {
     json: true,
-    body: () => JSON.stringify({ text, language_code: `${lang}-IN`, model: "bulbul:v4-flash", speaker: voice }),
+    body: () => JSON.stringify({ text, language_code: `${lang}-IN`, model: process.env.TTS_MODEL, speaker: voice }),
   }, 20_000);
   if (!r.audios?.[0]) throw new SarvamError(200, "text-to-speech", "no audio returned");
   return r.audios[0];

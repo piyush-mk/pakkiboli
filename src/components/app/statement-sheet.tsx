@@ -34,6 +34,7 @@ function Body({ state, copy: c, onState }: { state: AppState; copy: Copy; onStat
   const [phase, setPhase] = useState<"idle" | "recording" | "busy">("idle");
   const [heard, setHeard] = useState<{ clipId: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [checked, setChecked] = useState<{ id: string; english: string; back: string } | null>(null);
   const rec = useRef<Recording | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const gone = useRef(false);
@@ -91,6 +92,11 @@ function Body({ state, copy: c, onState }: { state: AppState; copy: Copy; onStat
     if ("keep" in b) setHeard(null);
   }
 
+  async function check(id: string) {
+    const r = await send({ headers: { "content-type": "application/json" }, body: JSON.stringify({ check: id }) });
+    if (r) setChecked({ id, ...(r as { english: string; back: string }) });
+  }
+
   return (
     <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3">
       <div aria-live="polite">
@@ -108,6 +114,12 @@ function Body({ state, copy: c, onState }: { state: AppState; copy: Copy; onStat
             <li key={s.id} className="grid gap-2 py-4">
               <p className="text-muted-foreground">{formatDate(s.at, "full", PHRASES[state.lang].locale)}</p>
               <p className="text-lg [overflow-wrap:anywhere]">{s.text}</p>
+              {checked?.id === s.id ? (
+                <dl className="grid gap-1 rounded-lg bg-muted p-4 [overflow-wrap:anywhere]">
+                  <dt className="text-muted-foreground">{c.inEnglish}</dt><dd lang="en" className="text-lg">{checked.english}</dd>
+                  <dt className="mt-2 text-muted-foreground">{c.turnedBack}</dt><dd className="text-lg">{checked.back}</dd>
+                </dl>
+              ) : state.lang !== "en" && <Button variant="outline" disabled={phase !== "idle"} className="h-auto min-h-11 py-2 text-base whitespace-normal" onClick={() => void check(s.id)}>{c.checkEnglish}</Button>}
               <div className="flex items-center justify-between gap-3">
                 <ClipButton url={`/api/clip/${s.clipId}`} start={null} end={null} label={c.hearWords} stopLabel={c.stopSound} />
                 <Button variant="ghost" disabled={phase !== "idle"} className="h-auto min-h-11 text-base whitespace-normal text-brick" onClick={() => void choose({ remove: s.id })}><Trash2 className="size-4" />{c.takeOff}</Button>
