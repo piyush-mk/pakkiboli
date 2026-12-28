@@ -39,7 +39,7 @@ Languages: Odia, Hindi, Bengali, Telugu, Marathi, Tamil, Kannada, Malayalam, Guj
 
 1. **Speak.** The worker says what happened in their own words. Saaras turns it into text, with the time of every word.
 2. **Understand.** Sarvam 105B picks out the day, overtime and money. Our own code, not the model, works out dates and totals.
-3. **Hear it back.** Bulbul reads the entry aloud. Nothing is saved until the worker says a clear yes, which Sarvam Prism checks.
+3. **Hear it back.** Sarvam's latest TTS model reads the entry aloud. Nothing is saved until the worker says a clear yes, which Sarvam Prism checks.
 4. **Keep it.** Entries are only ever added. A correction is a new entry, and each one is chained to the one before, so a quiet change shows up.
 
 Every amount stays linked to the seconds of the recording it came from. Pakkiboli keeps a record; it doesn't decide who is right.
@@ -51,7 +51,8 @@ Every amount stays linked to the seconds of the recording it came from. Pakkibol
 | Saaras v4 | Speech to text with word timings |
 | Sarvam 105B | Finding the facts in what was said, and translating statements |
 | Sarvam Prism | Telling a clear yes from anything else, and checking translations |
-| Bulbul v4 Flash | Reading entries back aloud |
+| Sarvam's latest TTS model | Reading entries back aloud |
+| Sarvam Translate | Turning a translated statement back, so the worker can check it |
 | Dictate | Clean text of a worker's statement |
 | Document AI | Reading a page of an old notebook |
 | Token Factory (Gemma) | Backup when 105B is busy or returns nothing usable |
@@ -64,7 +65,7 @@ You need Node.js 22 or newer and a [Sarvam API key](https://indus.sarvam.ai/key-
 git clone https://github.com/piyush-mk/pakkiboli.git
 cd pakkiboli
 npm install
-cp .env.example .env   # then add your key as SARVAM_API_KEY
+cp .env.example .env   # then add your key as SARVAM_API_KEY and a voice model as TTS_MODEL
 npm run dev
 ```
 
@@ -72,7 +73,7 @@ Open http://localhost:3210. Without a database address the app keeps its data in
 
 Run the tests with `npm test`. They use a stand-in for Sarvam, so they pass without a key.
 
-To put it online, set `SARVAM_API_KEY` and `DATABASE_URL` (Postgres), then run `npm run db:setup` once to create the tables.
+To put it online, set `SARVAM_API_KEY`, `TTS_MODEL` and `DATABASE_URL` (Postgres), then run `npm run db:setup` once to create the tables.
 
 ## Status
 

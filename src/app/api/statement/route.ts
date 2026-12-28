@@ -2,22 +2,35 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { readEvents } from "@/lib/db";
 import { terms } from "@/lib/engine";
+import { statements } from "@/lib/ledger";
 import { spend } from "@/lib/limits";
-import { dictate } from "@/lib/sarvam";
+import { dictate, translate } from "@/lib/sarvam";
 import { appState, HttpError, requireWorker, route, sameSite } from "@/lib/server";
-import { keepStatement, removeStatement, saveClip, trusted } from "@/lib/statements";
+import { inLanguage, keepStatement, removeStatement, saveClip, trusted } from "@/lib/statements";
 import { hasSpeech, MAX_SECONDS, wavDurationMs } from "@/lib/wav";
 
 export const maxDuration = 60;
-const Choice = z.union([z.object({ keep: z.string().uuid() }), z.object({ remove: z.string().uuid() })]);
+const Choice = z.union([z.object({ keep: z.string().uuid() }), z.object({ remove: z.string().uuid() }), z.object({ check: z.string().uuid() })]);
 
-/** A recording comes back as text to check. A second call keeps it, or takes an old one off the record. */
+/**
+ * A recording comes back as text to check. A second call keeps it, takes an old one off the record,
+ * or shows the English a helpline would read, turned back into the worker's language by Sarvam Translate.
+ */
 export const POST = route(async (d, req: Request) => {
   await sameSite();
   const w = await requireWorker(d);
   if (req.headers.get("content-type")?.startsWith("application/json")) {
     const b = Choice.safeParse(await req.json().catch(() => null));
     if (!b.success) throw new HttpError(400, "check_details");
+    if ("check" in b.data) {
+      const id = b.data.check;
+      const s = statements(await readEvents(d, w.jobId)).find((x) => x.id === id);
+      if (!s) throw new HttpError(409, "changed");
+      await spend(d, "turns");
+      const english = await inLanguage(d, s, "en");
+      if (!english) throw new HttpError(503, "busy");
+      return NextResponse.json({ english, back: await translate(english, "en", w.lang) });
+    }
     if (!("keep" in b.data ? await keepStatement(d, w, b.data.keep) : await removeStatement(d, w, b.data.remove))) throw new HttpError(409, "changed");
     return NextResponse.json(await appState(d, w));
   }
