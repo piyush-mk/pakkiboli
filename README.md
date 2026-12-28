@@ -54,7 +54,7 @@ Every amount stays linked to the seconds of the recording it came from. Pakkibol
 | Sarvam's latest TTS model | Reading entries back aloud |
 | Sarvam Translate | Turning a translated statement back, so the worker can check it |
 | Voice Agents | [A helpline prototype](docs/voice-helpline.md) for workers with basic phones |
-| Content Studio | An Odia dub of the one-minute walkthrough |
+| Content Studio | [An Odia dub](https://youtube.com/shorts/elWirWPxke0) of the one-minute walkthrough |
 | Cowork | Drafting the [worker's one-page guide](docs/worker-guide.md) |
 | Dictate | Clean text of a worker's statement |
 | Document AI | Reading a page of an old notebook |
