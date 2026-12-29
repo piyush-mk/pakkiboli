@@ -15,7 +15,7 @@ Much of India's daily-wage work runs on spoken agreements. When wages are delaye
 
 **https://pakkiboli.vercel.app** (works on a phone or a laptop, no login)
 
-**Demo video:** https://pakkiboli.vercel.app/demo.mp4 (the real app, in Odia, with computer-made voices)
+**Demo video:** https://youtu.be/6HygQdj66rk (a walkthrough of the features; the narration and the voices are computer-made)
 
 Pick a language, answer a few questions about the job, then tap the mic and say what happened today. For example, in Hindi: "Aaj poora din kaam kiya, aadha paisa mila."
 
